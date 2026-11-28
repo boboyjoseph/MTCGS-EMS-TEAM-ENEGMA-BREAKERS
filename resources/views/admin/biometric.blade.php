@@ -88,6 +88,28 @@
         border: 2px solid rgba(13, 110, 253, 0.2);
     }
 
+    .admin-fingerprint-registration {
+        max-width: 420px;
+        margin: 0 auto;
+    }
+
+    .admin-fingerprint-registration .card-header {
+        padding: 0.65rem 1rem;
+    }
+
+    .admin-fingerprint-registration .card-body {
+        padding: 0.75rem 1rem;
+    }
+
+    .admin-fingerprint-registration #registerAdminFingerprintButton {
+        min-width: 210px;
+        padding: 0.55rem 1rem;
+    }
+
+    .admin-fingerprint-registration .alert {
+        margin-bottom: 0;
+    }
+
     .biometric-profile-initials {
         display: inline-flex;
         align-items: center;
@@ -206,8 +228,8 @@
     <!-- Admin / Branch Head's Own DTR Card -->
     @if($adminProfile && $canSelfRegisterAdminFingerprint && !$isHrAdmin)
     <div class="row mb-4">
-        <div class="col-md-6 mx-auto">
-            <div class="card shadow-sm">
+        <div class="col-12">
+            <div class="card shadow-sm admin-fingerprint-registration">
                 <div class="card-header bg-white">
                     <h5 class="mb-0"><i class="fas fa-user-shield text-primary me-2"></i> My Admin Fingerprint</h5>
                 </div>
