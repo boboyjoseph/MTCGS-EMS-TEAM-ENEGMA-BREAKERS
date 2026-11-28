@@ -9,7 +9,19 @@
     .finance-dashboard .dashboard-stat-card .card-body { display: flex; align-items: center; }
     .finance-dashboard .dashboard-stat-card .d-flex { width: 100%; }
     .finance-dashboard .section-card { height: 100%; }
+    .finance-dashboard .dashboard-hero p {
+        display: inline-block;
+        padding: 0.35rem 0.55rem;
+        border-radius: 6px;
+        background: rgba(30, 20, 45, 0.22);
+        color: #ffffff !important;
+    }
     .finance-dashboard .section-card .card-body { padding: 1.25rem; }
+
+    body.dark-mode .finance-dashboard .dashboard-hero p {
+        background: rgba(15, 23, 42, 0.38);
+        color: #ffffff !important;
+    }
 
     @media (max-width: 991.98px) {
         .finance-dashboard .dashboard-stat-card { min-height: 100px; }
