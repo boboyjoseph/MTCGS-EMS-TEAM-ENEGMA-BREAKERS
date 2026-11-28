@@ -5,6 +5,15 @@
 @push('styles')
 <style>
     .dashboard-shell { min-width: 0; overflow-x: hidden; }
+    .dashboard-shell .dashboard-hero { border: 0; min-height: 118px; }
+    .dashboard-shell .dashboard-hero .card-body { padding: 1.35rem 1.5rem; }
+    .dashboard-shell .dashboard-stat-card { border-radius: 8px; transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    .dashboard-shell .dashboard-stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(73, 50, 103, 0.12); }
+    .dashboard-shell .dashboard-stat-card .card-body { padding: 1.25rem; }
+    .dashboard-shell .dashboard-stat-card .stat-icon { flex: 0 0 48px; height: 48px; width: 48px; border-radius: 8px; }
+    .dashboard-shell .dashboard-stat-card .stat-value { line-height: 1; }
+    .dashboard-shell .card-header { font-weight: 700; }
+    .dashboard-shell .chart-container { background: linear-gradient(180deg, rgba(112,72,165,0.025), transparent); }
     .dashboard-shell .dashboard-stat-card .card-body > .d-flex > div:first-child { min-width: 0; }
     .dashboard-shell .dashboard-stat-card .text-uppercase { overflow-wrap: anywhere; }
     .dashboard-shell .chart-container { min-width: 0; }
@@ -64,7 +73,7 @@
                     <div class="d-flex align-items-center justify-content-between gap-3">
                         <div>
                             <div class="text-muted text-uppercase small fw-semibold mb-1">Total Employees</div>
-                            <div class="fw-bold stat-value" style="font-size: 1.75rem;">{{ $totalEmployees ?? 0 }}</div>
+                            <div class="fw-bold stat-value text-primary" style="font-size: 1.75rem;">{{ $totalEmployees ?? 0 }}</div>
                             <small class="text-muted">Active workforce</small>
                         </div>
                         <div class="stat-icon" style="background: rgba(112,72,165,0.12); color: var(--primary);">
@@ -82,8 +91,8 @@
                             <div class="text-muted text-uppercase small fw-semibold mb-1">Present Today</div>
                             <div class="fw-bold text-success stat-value" style="font-size: 1.75rem;">{{ $presentToday ?? 0 }}</div>
                             <small class="text-muted">{{ $attendanceRate ?? 0 }}% rate</small>
-                            <div class="progress mt-2" style="height: 4px;">
-                                <div class="progress-bar bg-success" style="width: {{ $attendanceRate ?? 0 }}%"></div>
+                            <div class="progress mt-2" style="height: 4px; background: rgba(112,72,165,0.10);">
+                                <div class="progress-bar" style="width: {{ $attendanceRate ?? 0 }}%; background: #7048a5;"></div>
                             </div>
                         </div>
                         <div class="stat-icon" style="background: rgba(40,167,69,0.12); color: #28a745;">
@@ -273,8 +282,8 @@ document.addEventListener('turbo:load', function () {
                         {
                             label: 'Present',
                             data: @json($trendPresent ?? []),
-                            borderColor: '#28a745',
-                            backgroundColor: 'rgba(40,167,69,0.08)',
+                            borderColor: '#7048a5',
+                            backgroundColor: 'rgba(112,72,165,0.10)',
                             tension: 0.4, fill: true,
                             pointRadius: isMobile ? 2 : 4,
                             pointHoverRadius: isMobile ? 4 : 6,
@@ -348,7 +357,7 @@ document.addEventListener('turbo:load', function () {
                     labels: ['Present', 'Late', 'Absent'],
                     datasets: [{
                         data: [presentToday, lateToday, absentToday],
-                        backgroundColor: ['#28a745', '#f59e0b', '#dc3545'],
+                        backgroundColor: ['#7048a5', '#f59e0b', '#dc3545'],
                         borderWidth: isSmallMobile ? 0.5 : 2,
                         hoverOffset: isMobile ? 5 : 10
                     }]
