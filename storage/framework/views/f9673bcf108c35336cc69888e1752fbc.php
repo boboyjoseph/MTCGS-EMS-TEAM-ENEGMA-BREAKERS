@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/jpeg" href="<?php echo e(asset('images/logo.jpg')); ?>?v=20261020">
+    <link rel="icon" type="image/svg+xml" href="<?php echo e(asset('images/logo.svg')); ?>">
     <title><?php echo e($homepageSettings['homepage_hero_title'] ?? 'MTCGS EMS'); ?></title>
-    <?php echo app('Illuminate\Foundation\Vite')(['resources/css/app.css', 'resources/js/app.js']); ?>
+    <link rel="preload" as="image" href="<?php echo e(asset('images/landing-slide-1.webp')); ?>" fetchpriority="high">
+    <?php echo app('Illuminate\Foundation\Vite')(['resources/css/landing.css', 'resources/js/landing.js']); ?>
     <style>
         :root{
             --font-body: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -58,13 +59,13 @@
         .page-shell {
             background:
                 linear-gradient(rgba(255, 255, 255, 0.78), rgba(250, 248, 255, 0.86)),
-                url('<?php echo e($homepageSettings['homepage_background_url'] ?? asset('images/homepage-bg.jpg')); ?>') center center / cover no-repeat fixed;
+                url('<?php echo e($homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp')); ?>') center center / cover no-repeat;
         }
 
         .dark .page-shell {
             background:
                 linear-gradient(rgba(5, 4, 10, 0.82), rgba(8, 7, 15, 0.9)),
-                url('<?php echo e($homepageSettings['homepage_background_url'] ?? asset('images/homepage-bg.jpg')); ?>') center center / cover no-repeat fixed;
+                url('<?php echo e($homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp')); ?>') center center / cover no-repeat;
         }
 
 
@@ -419,7 +420,7 @@
     <nav class="navbar navbar-expand-lg sticky-top shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold d-flex align-items-center" href="<?php echo e(url('/')); ?>">
-                <img src="<?php echo e($homepageSettings['homepage_logo_url'] ?: asset('images/logo.jpg')); ?>" alt="MTCGS" style="max-height: 64px; width: auto;" onerror="this.style.display='none'">
+                <img src="<?php echo e($homepageSettings['homepage_logo_url'] ?: asset('images/logo.svg')); ?>" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
                 <span class="ms-2" style="font-size: 1.3rem;">MTCGS EMS</span>
             </a>
 
@@ -472,9 +473,17 @@
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                 </div>
                 <div class="carousel-inner">
-                    <?php $__empty_1 = true; $__currentLoopData = $slides; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $slide): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                    <?php $__empty_1 = true; $__currentLoopData = $slides; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $slideId => $slide): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                        <?php
+                            $optimizedSlideImages = [
+                                1 => 'images/landing-slide-1.webp',
+                                2 => 'images/landing-slide-2.webp',
+                                3 => 'images/landing-slide-3.webp',
+                            ];
+                            $slideImage = asset($optimizedSlideImages[$slideId] ?? ($slide['image'] ?? ''));
+                        ?>
                         <div class="carousel-item <?php echo e($loop->first ? 'active' : ''); ?>">
-                            <img src="<?php echo e($slide['image'] ?? ''); ?>" alt="<?php echo e($slide['title'] ?? 'MTCGS EMS'); ?>">
+                            <img src="<?php echo e($slideImage); ?>" alt="<?php echo e($slide['title'] ?? 'MTCGS EMS'); ?>" width="1400" height="460" decoding="async" loading="<?php echo e($loop->first ? 'eager' : 'lazy'); ?>" fetchpriority="<?php echo e($loop->first ? 'high' : 'low'); ?>">
                             <div class="carousel-caption d-none d-md-block">
                                 <h3><?php echo e($slide['title'] ?? ''); ?></h3>
                                 <p><?php echo e($slide['text'] ?? ''); ?></p>
@@ -509,7 +518,7 @@
                     <?php $__currentLoopData = $homepagePosts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $post): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                         <div class="col-md-6 col-lg-4">
                             <article class="card h-100 border-0 shadow-sm overflow-hidden">
-                                <img src="<?php echo e(asset('storage/'.$post->image_path)); ?>" alt="<?php echo e($post->title); ?>" style="width:100%;aspect-ratio:16/10;object-fit:cover;">
+                                <img src="<?php echo e(asset('storage/'.$post->image_path)); ?>" alt="<?php echo e($post->title); ?>" width="960" height="600" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;">
                                 <div class="card-body">
                                     <small class="text-muted d-block mb-2"><?php echo e($post->published_at?->format('M d, Y')); ?></small>
                                     <h3 class="h5"><?php echo e($post->title); ?></h3>

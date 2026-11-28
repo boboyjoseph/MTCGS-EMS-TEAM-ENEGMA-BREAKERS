@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/jpeg" href="{{ asset('images/logo.jpg') }}?v=20261020">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/logo.svg') }}">
     <title>{{ $homepageSettings['homepage_hero_title'] ?? 'MTCGS EMS' }}</title>
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="preload" as="image" href="{{ asset('images/landing-slide-1.webp') }}" fetchpriority="high">
+    @vite(['resources/css/landing.css', 'resources/js/landing.js'])
     <style>
         :root{
             --font-body: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -58,13 +59,13 @@
         .page-shell {
             background:
                 linear-gradient(rgba(255, 255, 255, 0.78), rgba(250, 248, 255, 0.86)),
-                url('{{ $homepageSettings['homepage_background_url'] ?? asset('images/homepage-bg.jpg') }}') center center / cover no-repeat fixed;
+                url('{{ $homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
         }
 
         .dark .page-shell {
             background:
                 linear-gradient(rgba(5, 4, 10, 0.82), rgba(8, 7, 15, 0.9)),
-                url('{{ $homepageSettings['homepage_background_url'] ?? asset('images/homepage-bg.jpg') }}') center center / cover no-repeat fixed;
+                url('{{ $homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
         }
 
 
@@ -419,7 +420,7 @@
     <nav class="navbar navbar-expand-lg sticky-top shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ url('/') }}">
-                <img src="{{ $homepageSettings['homepage_logo_url'] ?: asset('images/logo.jpg') }}" alt="MTCGS" style="max-height: 64px; width: auto;" onerror="this.style.display='none'">
+                <img src="{{ $homepageSettings['homepage_logo_url'] ?: asset('images/logo.svg') }}" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
                 <span class="ms-2" style="font-size: 1.3rem;">MTCGS EMS</span>
             </a>
 
@@ -472,9 +473,17 @@
                     @endforeach
                 </div>
                 <div class="carousel-inner">
-                    @forelse($slides as $slide)
+                    @forelse($slides as $slideId => $slide)
+                        @php
+                            $optimizedSlideImages = [
+                                1 => 'images/landing-slide-1.webp',
+                                2 => 'images/landing-slide-2.webp',
+                                3 => 'images/landing-slide-3.webp',
+                            ];
+                            $slideImage = asset($optimizedSlideImages[$slideId] ?? ($slide['image'] ?? ''));
+                        @endphp
                         <div class="carousel-item {{ $loop->first ? 'active' : '' }}">
-                            <img src="{{ $slide['image'] ?? '' }}" alt="{{ $slide['title'] ?? 'MTCGS EMS' }}">
+                            <img src="{{ $slideImage }}" alt="{{ $slide['title'] ?? 'MTCGS EMS' }}" width="1400" height="460" decoding="async" loading="{{ $loop->first ? 'eager' : 'lazy' }}" fetchpriority="{{ $loop->first ? 'high' : 'low' }}">
                             <div class="carousel-caption d-none d-md-block">
                                 <h3>{{ $slide['title'] ?? '' }}</h3>
                                 <p>{{ $slide['text'] ?? '' }}</p>
@@ -509,7 +518,7 @@
                     @foreach($homepagePosts as $post)
                         <div class="col-md-6 col-lg-4">
                             <article class="card h-100 border-0 shadow-sm overflow-hidden">
-                                <img src="{{ asset('storage/'.$post->image_path) }}" alt="{{ $post->title }}" style="width:100%;aspect-ratio:16/10;object-fit:cover;">
+                                <img src="{{ asset('storage/'.$post->image_path) }}" alt="{{ $post->title }}" width="960" height="600" loading="lazy" decoding="async" style="width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;">
                                 <div class="card-body">
                                     <small class="text-muted d-block mb-2">{{ $post->published_at?->format('M d, Y') }}</small>
                                     <h3 class="h5">{{ $post->title }}</h3>
