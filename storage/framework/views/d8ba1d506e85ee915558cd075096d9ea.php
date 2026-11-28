@@ -46,8 +46,10 @@
     </div>
 <?php endif; ?>
 
-<div class="text-end mb-4">
-    <a href="<?php echo e(route('cash-advances.history', request()->query('scope') === 'my' ? ['scope' => 'my'] : [])); ?>" class="btn btn-sm btn-outline-primary">
-        <i class="fas fa-history me-1"></i> View Full History
-    </a>
-</div><?php /**PATH C:\xampp\htdocs\MTCGS-EMS-TEAM-ENEGMA-BREAKERS\resources\views\cash-advances\partials\payroll-preview.blade.php ENDPATH**/ ?>
+<?php if(request()->routeIs('cash-advances.index', 'cash-advances.history')): ?>
+    <div class="text-end mb-4">
+        <a href="<?php echo e(route('cash-advances.history', request()->query('scope') === 'my' ? ['scope' => 'my'] : [])); ?>" class="btn btn-sm btn-outline-primary">
+            <i class="fas fa-history me-1"></i> View Full History
+        </a>
+    </div>
+<?php endif; ?><?php /**PATH C:\xampp\htdocs\MTCGS-EMS-TEAM-ENEGMA-BREAKERS\resources\views\cash-advances\partials\payroll-preview.blade.php ENDPATH**/ ?>
