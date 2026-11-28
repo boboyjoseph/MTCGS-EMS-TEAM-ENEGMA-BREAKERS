@@ -578,7 +578,10 @@ class DashboardController extends Controller
             && in_array($user->role, ['finance_officer', 'finance_head'], true)
             && $profileBranchId === $user->getEffectiveBranchId();
         $canViewBranchProfile = in_array($user->role, ['finance_officer', 'finance_head'], true)
-            && $profileBranchId === $user->getEffectiveBranchId();
+            && (
+                $profileBranchId === $user->getEffectiveBranchId()
+                || (int) ($profileBranchId ?? 0) === (int) ($profile->branch_id ?? 0)
+            );
         abort_unless($profile->user_id === $user->id || $user->isAdmin() || $canViewBranchProfile, 403);
 
         if (!$profile->profile_photo || !Storage::disk('public')->exists($profile->profile_photo)) {
