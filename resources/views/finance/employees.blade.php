@@ -106,15 +106,13 @@
                                         $profileName = $profile ? trim(($profile->first_name ?? '') . ' ' . ($profile->last_name ?? '')) : $user->name;
                                         $profileInitials = collect(explode(' ', $profileName))->filter()->map(fn ($part) => strtoupper(substr($part, 0, 1)))->take(2)->implode('');
                                         $profilePhoto = $profile?->profile_photo;
-                                        $hasProfilePhoto = $profilePhoto && \Illuminate\Support\Facades\Storage::disk('public')->exists($profilePhoto);
-                                        $profilePhotoUrl = $hasProfilePhoto ? asset('storage/' . ltrim($profilePhoto, '/')) : null;
                                         $canOpenProfile = (bool) $profile;
                                     @endphp
                                     <tr>
                                         <td>{{ $profile?->employee_number ?? 'USER-' . $user->id }}</td>
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
-                                                @if($profilePhotoUrl)
+                                                @if($profile)
                                                     <img src="{{ route('profile.photo', [strtolower(class_basename($profile)), $profile->id]) . '?v=' . $profile->updated_at?->timestamp }}" onerror="this.onerror=null;this.src='{{ asset('images/default-avatar.svg') }}';" alt="{{ $profileName }}" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
                                                 @else
                                                     <img src="{{ asset('images/default-avatar.svg') }}" alt="{{ $profileName }}" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
