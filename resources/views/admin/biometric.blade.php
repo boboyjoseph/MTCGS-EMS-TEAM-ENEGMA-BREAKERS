@@ -89,21 +89,37 @@
     }
 
     .admin-fingerprint-registration {
-        max-width: 420px;
-        margin: 0 auto;
+        max-width: 520px;
+        margin: 0 auto 0.75rem;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
     }
 
     .admin-fingerprint-registration .card-header {
-        padding: 0.65rem 1rem;
+        padding: 0.55rem 0;
+        border: 0;
+        background: transparent !important;
+        text-align: center;
     }
 
     .admin-fingerprint-registration .card-body {
-        padding: 0.75rem 1rem;
+        padding: 0.25rem 0 0.5rem;
+        border: 0;
+        background: transparent !important;
     }
 
-    .admin-fingerprint-registration #registerAdminFingerprintButton {
+    .admin-fingerprint-registration .fingerprint-status-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
         min-width: 210px;
         padding: 0.55rem 1rem;
+        border-radius: 6px;
+        background: #f59e0b;
+        color: #ffffff;
+        font-weight: 700;
     }
 
     .admin-fingerprint-registration .alert {
@@ -229,7 +245,7 @@
     @if($adminProfile && $canSelfRegisterAdminFingerprint && !$isHrAdmin)
     <div class="row mb-4">
         <div class="col-12">
-            <div class="card shadow-sm admin-fingerprint-registration">
+            <div class="admin-fingerprint-registration">
                 <div class="card-header bg-white">
                     <h5 class="mb-0"><i class="fas fa-user-shield text-primary me-2"></i> My Admin Fingerprint</h5>
                 </div>
@@ -243,10 +259,9 @@
                             An employee number, first name, and last name are required in your admin profile before fingerprint enrollment.
                         </div>
                     @else
-                        <div id="adminFingerprintStatus" class="alert alert-info d-none" role="status"></div>
-                        <button id="registerAdminFingerprintButton" onclick="window.registerAdminFingerprint()" class="btn btn-primary">
-                            <i class="fas fa-fingerprint"></i> Register My Fingerprint
-                        </button>
+                        <div id="adminFingerprintStatus" class="fingerprint-status-badge" role="status">
+                            <i class="fas fa-fingerprint"></i> Not Registered
+                        </div>
                     @endif
                 </div>
             </div>
@@ -264,12 +279,9 @@
                 <div class="card-body text-center">
                     <div id="adminAttendanceStatus">
                         @if(!$adminProfile->is_fingerprint_registered)
-                            <div class="alert alert-warning">
-                                <i class="fas fa-exclamation-triangle"></i> Please register your fingerprint first.
+                            <div class="alert alert-warning mb-0">
+                                <i class="fas fa-exclamation-triangle"></i> Fingerprint Status: Not Registered
                             </div>
-                            <button onclick="window.registerAdminFingerprint()" class="btn btn-primary">
-                                <i class="fas fa-fingerprint"></i> Register My Fingerprint
-                            </button>
                         @elseif(!$todayAttendance || !$todayAttendance->am_in || !$todayAttendance->am_out || !$todayAttendance->pm_in || !$todayAttendance->pm_out)
                             @php
                                 $adminAttendanceButtonClass = 'success';
