@@ -115,7 +115,7 @@
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
                                                 <?php if($profilePhotoUrl): ?>
-                                                    <img src="<?php echo e($profilePhotoUrl . '?v=' . $profile->updated_at?->timestamp); ?>" alt="<?php echo e($profileName); ?>" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
+                                                    <img src="<?php echo e(route('profile.photo', [strtolower(class_basename($profile)), $profile->id]) . '?v=' . $profile->updated_at?->timestamp); ?>" onerror="this.onerror=null;this.src='<?php echo e(asset('images/default-avatar.svg')); ?>';" alt="<?php echo e($profileName); ?>" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
                                                 <?php else: ?>
                                                     <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; font-size: .85rem;"><?php echo e($profileInitials ?: '?'); ?></div>
                                                 <?php endif; ?>

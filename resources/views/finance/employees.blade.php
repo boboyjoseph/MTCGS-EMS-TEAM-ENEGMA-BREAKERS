@@ -115,7 +115,7 @@
                                         <td>
                                             <div class="d-flex align-items-center gap-2">
                                                 @if($profilePhotoUrl)
-                                                    <img src="{{ $profilePhotoUrl . '?v=' . $profile->updated_at?->timestamp }}" alt="{{ $profileName }}" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
+                                                    <img src="{{ route('profile.photo', [strtolower(class_basename($profile)), $profile->id]) . '?v=' . $profile->updated_at?->timestamp }}" onerror="this.onerror=null;this.src='{{ asset('images/default-avatar.svg') }}';" alt="{{ $profileName }}" class="rounded-circle border" style="width: 38px; height: 38px; object-fit: cover;">
                                                 @else
                                                     <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width: 38px; height: 38px; font-size: .85rem;">{{ $profileInitials ?: '?' }}</div>
                                                 @endif

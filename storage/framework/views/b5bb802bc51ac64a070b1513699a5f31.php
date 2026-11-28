@@ -184,7 +184,7 @@
                         $hasProfilePhoto = $profile->profile_photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($profile->profile_photo);
                     ?>
                     <?php if($hasProfilePhoto): ?>
-                        <img src="<?php echo e(asset('storage/' . ltrim($profile->profile_photo, '/') . '?v=' . $profile->updated_at?->timestamp)); ?>" alt="<?php echo e($profile->first_name); ?> <?php echo e($profile->last_name); ?>" class="rounded-circle border shadow-sm mb-3" style="width: 190px; height: 190px; object-fit: cover;">
+                        <img src="<?php echo e(route('profile.photo', [strtolower(class_basename($profile)), $profile->id]) . '?v=' . $profile->updated_at?->timestamp); ?>" onerror="this.onerror=null;this.src='<?php echo e(asset('images/default-avatar.svg')); ?>';" alt="<?php echo e($profile->first_name); ?> <?php echo e($profile->last_name); ?>" class="rounded-circle border shadow-sm mb-3" style="width: 190px; height: 190px; object-fit: cover;">
                     <?php else: ?>
                         <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm mb-3" style="width: 190px; height: 190px; font-size: 4rem;">
                             <?php echo e(strtoupper(substr($profile->first_name, 0, 1) . substr($profile->last_name, 0, 1))); ?>
