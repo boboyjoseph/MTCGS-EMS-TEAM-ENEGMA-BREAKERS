@@ -127,6 +127,17 @@
             align-items: center;
             justify-content: center;
             padding: 2.5rem;
+            background: #ffffff !important;
+            color: #1f2937 !important;
+        }
+
+        .auth-form-panel,
+        .auth-form-panel .auth-form-inner,
+        .auth-form-panel .form-head,
+        .auth-form-panel .form-head h2,
+        .auth-form-panel .form-head p,
+        .auth-form-panel .form-label {
+            background-color: #ffffff;
         }
 
         .auth-form-inner {
