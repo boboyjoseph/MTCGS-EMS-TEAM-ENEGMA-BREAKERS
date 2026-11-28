@@ -8,9 +8,6 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('images/logo.jpg') }}?v=20261020">
     <title>MTCGS-EMS - @yield('title')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         /* ===== Base ===== */
         :root {
@@ -1572,7 +1569,6 @@
             window.setTimeout(() => toast.remove(), normalizedType === 'error' ? 8000 : 5000);
         };
     </script>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     @stack('scripts')
     <script>
         (() => {

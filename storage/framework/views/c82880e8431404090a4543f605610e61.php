@@ -10,7 +10,7 @@
     <div class="row g-4 mb-4"><div class="col-lg-8"><div class="card"><div class="card-header"><i class="fas fa-chart-area text-primary me-2"></i>Attendance Trend</div><div class="card-body" style="height:330px"><canvas id="attendanceChart"></canvas></div></div></div><div class="col-lg-4"><div class="card"><div class="card-header"><i class="fas fa-chart-pie text-primary me-2"></i>Leave Status</div><div class="card-body" style="height:330px"><canvas id="leaveChart"></canvas></div></div></div></div>
     <div class="card"><div class="card-header"><i class="fas fa-money-check-alt text-success me-2"></i>Payroll Totals for Selected Period</div><div class="card-body"><div class="row text-center"><div class="col-md-4"><div class="text-muted">Gross Pay</div><div id="grossPay" class="fw-bold fs-4">₱<?php echo e(number_format($analytics['payroll']['gross'], 2)); ?></div></div><div class="col-md-4"><div class="text-muted">Deductions</div><div id="deductions" class="fw-bold fs-4 text-danger">₱<?php echo e(number_format($analytics['payroll']['deductions'], 2)); ?></div></div><div class="col-md-4"><div class="text-muted">Net Pay</div><div id="netPay" class="fw-bold fs-4 text-success">₱<?php echo e(number_format($analytics['payroll']['net'], 2)); ?></div></div></div></div></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ" crossorigin="anonymous"></script>
 <script>
 document.addEventListener('turbo:load', function () {
     const analytics = <?php echo json_encode($analytics, 15, 512) ?>;
