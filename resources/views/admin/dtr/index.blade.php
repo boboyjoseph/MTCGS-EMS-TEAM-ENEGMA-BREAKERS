@@ -36,6 +36,16 @@
         border-color: #80639d #80639d #603c91;
     }
 
+    .dtr-management-page .dtr-employee-name,
+    .dtr-management-page .dtr-time-label {
+        color: #30293d;
+    }
+
+    body.dark-mode .dtr-management-page .dtr-employee-name,
+    body.dark-mode .dtr-management-page .dtr-time-label {
+        color: #f8fafc !important;
+    }
+
     body.dark-mode .dtr-management-page .dtr-management-hero {
         background: #493267 !important;
     }
@@ -72,6 +82,24 @@
     body.dark-mode .dtr-management-page .tab-pane .text-muted,
     body.dark-mode .dtr-management-page .tab-pane .small {
         color: #cbd5e1 !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-dark,
+    body.dark-mode .dtr-management-page .tab-pane .fw-bold,
+    body.dark-mode .dtr-management-page .tab-pane .fw-semibold,
+    body.dark-mode .dtr-management-page .tab-pane td,
+    body.dark-mode .dtr-management-page .tab-pane th,
+    body.dark-mode .dtr-management-page .tab-pane span,
+    body.dark-mode .dtr-management-page .tab-pane div {
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-danger,
+    body.dark-mode .dtr-management-page .tab-pane .text-warning,
+    body.dark-mode .dtr-management-page .tab-pane .text-success,
+    body.dark-mode .dtr-management-page .tab-pane .text-info,
+    body.dark-mode .dtr-management-page .tab-pane .text-primary {
+        filter: brightness(1.35);
     }
 </style>
 
@@ -288,7 +316,7 @@
                                                         @endphp
                                                         <tr>
                                                             <td class="text-wrap align-middle" style="min-width: 180px; border: 1px solid #c8ced6; padding: 0.8rem 0.75rem; min-height: 72px;">
-                                                                <div class="fw-bold text-dark">{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</div>
+                                                                <div class="fw-bold dtr-employee-name">{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</div>
                                                                 <div class="small text-muted">{{ $dtr->employeeProfile->employee_number }}</div>
                                                             </td>
                                                             @foreach ($periodHeaders as $headerDate)
@@ -350,9 +378,9 @@
                                                                 @endphp
                                                                 <td class="text-center align-middle" style="min-width: 76px; width: 90px; border: 1px solid #c8ced6; padding: 0.5rem 0.2rem; min-height: 72px; text-align: center; vertical-align: middle;">
                                                                     @if ($log && $hasAnyAttendanceTime && !$approvedLeave)
-                                                                        <div class="small fw-semibold text-dark">IN</div>
+                                                                        <div class="small fw-semibold dtr-time-label">IN</div>
                                                                         <div class="{{ $inTimeClass }}">{{ $log->am_in ? $log->am_in->format('h:i A') : '--' }}</div>
-                                                                        <div class="small fw-semibold text-dark mt-1">OUT</div>
+                                                                        <div class="small fw-semibold dtr-time-label mt-1">OUT</div>
                                                                         <div class="{{ $outTimeClass }}">{{ $log->pm_out ? $log->pm_out->format('h:i A') : '--' }}</div>
                                                                     @else
                                                                         <span class="{{ $statusClass }}">
