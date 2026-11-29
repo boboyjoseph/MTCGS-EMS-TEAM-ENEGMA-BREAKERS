@@ -44,6 +44,25 @@
         color: #f8fafc !important;
     }
 
+    .dtr-management-page .dtr-empty-state {
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        background: #eef6ff !important;
+        border: 1px solid #93c5fd !important;
+        color: #1e3a5f !important;
+        font-weight: 700;
+        font-size: 0.95rem;
+    }
+
+    body.dark-mode .dtr-management-page .dtr-empty-state {
+        background: #1e293b !important;
+        border-color: #64748b !important;
+        color: #f8fafc !important;
+    }
+
     body.dark-mode .dtr-management-page .dtr-management-hero {
         background: #493267 !important;
     }
@@ -255,14 +274,14 @@
                 <div class="card-body p-3">
                     <ul class="nav nav-tabs mb-3 dtr-tabs" role="tablist">
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-tab-pane" type="button" role="tab" aria-controls="pending-tab-pane" aria-selected="true">Pending DTRs</button>
+                            <button class="nav-link <?php echo e($pendingDTRs->count() > 0 ? 'active' : ''); ?>" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-tab-pane" type="button" role="tab" aria-controls="pending-tab-pane" aria-selected="<?php echo e($pendingDTRs->count() > 0 ? 'true' : 'false'); ?>">Pending DTRs</button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved-tab-pane" type="button" role="tab" aria-controls="approved-tab-pane" aria-selected="false">Approved DTRs</button>
+                            <button class="nav-link <?php echo e($pendingDTRs->count() === 0 ? 'active' : ''); ?>" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved-tab-pane" type="button" role="tab" aria-controls="approved-tab-pane" aria-selected="<?php echo e($pendingDTRs->count() === 0 ? 'true' : 'false'); ?>">Approved DTRs</button>
                         </li>
                     </ul>
                     <div class="tab-content">
-                        <div class="tab-pane fade show active" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab">
+                        <div class="tab-pane fade <?php echo e($pendingDTRs->count() > 0 ? 'show active' : ''); ?>" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab">
                             <?php if($pendingDTRs->count() > 0): ?>
                                 <?php
                             $pendingGroups = Auth::user()->isSuperAdmin() ? $pendingDTRs->groupBy(fn($dtr) => $dtr->employeeProfile?->branch_id ?? 'unassigned') : [null => $pendingDTRs];
@@ -452,8 +471,8 @@
 
                                 </div>
                             <?php else: ?>
-                                <div class="alert alert-info mb-0" style="background-color: rgba(23,162,184,0.2); border-color: #17a2b8; color: #b8daff;">
-                                    <i class="fas fa-info-circle"></i>
+                                <div class="alert dtr-empty-state mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>
                                     <?php if(Auth::user()->isBranchAdmin()): ?>
                                         No submitted DTRs have been received for this branch yet. Once employees submit their DTRs, they will appear here with the employee name.
                                     <?php elseif(Auth::user()->isSuperAdmin()): ?>
@@ -466,7 +485,7 @@
                         </div>
 
                         <!-- Approved DTRs Tab -->
-                        <div class="tab-pane fade" id="approved-tab-pane" role="tabpanel" aria-labelledby="approved-tab">
+                        <div class="tab-pane fade <?php echo e($pendingDTRs->count() === 0 ? 'show active' : ''); ?>" id="approved-tab-pane" role="tabpanel" aria-labelledby="approved-tab">
                             <?php if($approvedDTRs->count() > 0): ?>
                                 <?php
                                     $approvedGroups = $approvedDTRs->groupBy(fn($dtr) => $dtr->employeeProfile?->branch_id ?? 'unassigned');
@@ -573,8 +592,8 @@
 
                                 </div>
                             <?php else: ?>
-                                <div class="alert alert-info mb-0" style="background-color: rgba(23,162,184,0.2); border-color: #17a2b8; color: #b8daff;">
-                                    <i class="fas fa-info-circle"></i> No approved DTRs ready for payroll generation.
+                                <div class="alert dtr-empty-state mb-0">
+                                    <i class="fas fa-info-circle me-2"></i> No approved DTRs ready for payroll generation.
                                 </div>
                             <?php endif; ?>
                         </div>
