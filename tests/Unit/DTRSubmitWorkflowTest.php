@@ -497,6 +497,43 @@ class DTRSubmitWorkflowTest extends TestCase
         $this->assertSame(1, $breakdown['days_absent']);
     }
 
+    public function test_new_hire_pre_hire_days_are_not_counted_as_absent(): void
+    {
+        $profile = $this->createEmployeeProfile();
+        $profile->update(['date_hired' => '2026-08-18']);
+        $this->travelTo(\Carbon\Carbon::parse('2026-08-19 00:00:00'));
+
+        $dtr = DTR::create([
+            'employee_profile_id' => $profile->id,
+            'period_start' => '2026-08-17',
+            'period_end' => '2026-08-18',
+            'status' => 'draft',
+        ]);
+
+        $breakdown = $dtr->getCalculationBreakdown();
+
+        $this->assertSame(1, $breakdown['days_absent']);
+        $this->assertSame(1, $dtr->getWorkingDays());
+    }
+
+    public function test_hire_date_before_period_still_counts_all_period_days_as_absent(): void
+    {
+        $profile = $this->createEmployeeProfile();
+        $profile->update(['date_hired' => '2026-08-10']);
+        $this->travelTo(\Carbon\Carbon::parse('2026-08-19 00:00:00'));
+
+        $dtr = DTR::create([
+            'employee_profile_id' => $profile->id,
+            'period_start' => '2026-08-17',
+            'period_end' => '2026-08-18',
+            'status' => 'draft',
+        ]);
+
+        $breakdown = $dtr->getCalculationBreakdown();
+
+        $this->assertSame(2, $breakdown['days_absent']);
+    }
+
     public function test_exhausted_sick_leave_can_still_be_filed_as_leave_without_pay(): void
     {
         $profile = $this->createEmployeeProfile();

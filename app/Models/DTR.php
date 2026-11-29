@@ -171,8 +171,14 @@ class DTR extends Model
             }
         }
 
+        $dateHired = $this->employeeProfile?->date_hired?->copy()->startOfDay();
+
         $current = $this->period_start->copy();
         while ($current <= $this->period_end) {
+            if ($dateHired && $current->lt($dateHired)) {
+                $current->addDay();
+                continue;
+            }
             if ($workingDayService->isSuspension($current, $branchId)) {
                 $current->addDay();
                 continue;
@@ -387,9 +393,21 @@ class DTR extends Model
      */
     public function getWorkingDays()
     {
+        $periodStart = $this->period_start->copy();
+        $periodEnd = $this->period_end;
+        $dateHired = $this->employeeProfile?->date_hired?->copy()->startOfDay();
+
+        if ($dateHired && $dateHired->gt($periodStart)) {
+            $periodStart = $dateHired;
+        }
+
+        if ($periodStart->gt($periodEnd)) {
+            return 0;
+        }
+
         return app(\App\Services\WorkingDayService::class)->countWorkingDays(
-            $this->period_start,
-            $this->period_end,
+            $periodStart,
+            $periodEnd,
             $this->employeeProfile?->branch_id
         );
     }
