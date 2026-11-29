@@ -59,13 +59,13 @@
         .page-shell {
             background:
                 linear-gradient(rgba(255, 255, 255, 0.78), rgba(250, 248, 255, 0.86)),
-                url('{{ $homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
+                url('{{ asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
         }
 
         .dark .page-shell {
             background:
                 linear-gradient(rgba(5, 4, 10, 0.82), rgba(8, 7, 15, 0.9)),
-                url('{{ $homepageSettings['homepage_background_url'] ?: asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
+                url('{{ asset('images/homepage-bg.webp') }}') center center / cover no-repeat;
         }
 
 
@@ -420,7 +420,7 @@
     <nav class="navbar navbar-expand-lg sticky-top shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold d-flex align-items-center" href="{{ url('/') }}">
-                <img src="{{ $homepageSettings['homepage_logo_url'] ?: asset('images/logo.svg') }}" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
+                <img src="{{ asset('images/logo.svg') }}" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
                 <span class="ms-2" style="font-size: 1.3rem;">MTCGS EMS</span>
             </a>
 
