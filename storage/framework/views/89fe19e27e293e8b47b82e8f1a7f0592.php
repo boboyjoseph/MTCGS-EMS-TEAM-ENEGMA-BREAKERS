@@ -57,6 +57,60 @@
         font-size: 0.95rem;
     }
 
+    .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #493267 !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #ded0ed;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border-color: #ded0ed !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #eee6f7 !important;
+        color: #493267 !important;
+        font-weight: 800;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #746d80 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #30243c !important;
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #cbd5e1 !important;
+    }
+
     body.dark-mode .dtr-management-page .dtr-empty-state {
         background: #1e293b !important;
         border-color: #64748b !important;
@@ -494,7 +548,7 @@
                                 <?php $__currentLoopData = $approvedGroups; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $branchKey => $branchDTRs): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                                     <?php $branchName = $branchDTRs->first()?->employeeProfile?->branch?->branch_name ?? 'Unassigned Branch'; ?>
                                     <div class="mb-4">
-                                        <div class="fw-bold text-white mb-2 border-bottom pb-2">
+                                        <div class="fw-bold approved-dtr-branch mb-2 border-bottom pb-2">
                                             <i class="fas fa-building me-2 text-info"></i><?php echo e($branchName); ?>
 
                                         </div>
@@ -505,7 +559,7 @@
                                             <?php $period = $periodDTRs->first(); ?>
                                             <div class="mb-3">
                                                 <?php $periodPanelId = 'approved-period-' . md5($branchKey . '-' . $branchName . '-' . $periodKey); ?>
-                                                <button class="btn btn-link text-decoration-none text-start text-white-50 small fw-semibold p-0 mb-2 w-100"
+                                                <button class="btn btn-link text-decoration-none text-start approved-dtr-period small fw-semibold p-0 mb-2 w-100"
                                                         type="button"
                                                         data-bs-toggle="collapse"
                                                         data-bs-target="#<?php echo e($periodPanelId); ?>"
@@ -519,8 +573,8 @@
                                                 </button>
                                                 <div id="<?php echo e($periodPanelId); ?>" class="collapse">
                                                     <div class="table-responsive">
-                                                        <table class="table table-striped table-hover table-sm align-middle mb-0" style="color: white;">
-                                                            <thead style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1);">
+                                                        <table class="table table-striped table-hover table-sm align-middle mb-0 approved-dtr-table">
+                                                            <thead>
                                                                 <tr>
                                                                     <th>Employee</th>
                                                                     <th>Period</th>
@@ -533,10 +587,10 @@
                                                             </thead>
                                                             <tbody>
                                                                 <?php $__currentLoopData = $periodDTRs; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $dtr): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                                                    <tr style="border-color: rgba(255,255,255,0.05);">
+                                                                    <tr>
                                                                         <td class="text-wrap" style="min-width: 180px;">
                                                                             <strong><?php echo e($dtr->employeeProfile->first_name); ?> <?php echo e($dtr->employeeProfile->last_name); ?></strong>
-                                                                            <div class="text-white-50 small"><?php echo e($dtr->employeeProfile->employee_number); ?></div>
+                                                                            <div class="text-muted small"><?php echo e($dtr->employeeProfile->employee_number); ?></div>
                                                                         </td>
                                                                         <td class="text-wrap" style="min-width: 160px;"><?php echo e($dtr->period_start->format('M d')); ?> - <?php echo e($dtr->period_end->format('M d, Y')); ?></td>
                                                                         <td class="text-center text-nowrap"><?php echo e($dtr->getDaysPresent()); ?>/<?php echo e($dtr->getWorkingDays()); ?></td>
@@ -546,13 +600,13 @@
                                                                             <?php if($ot > 0): ?>
                                                                                 <span class="badge bg-warning"><?php echo e(number_format($ot, 1)); ?> hrs</span>
                                                                             <?php else: ?>
-                                                                                <span class="text-white-50">--</span>
+                                                                                <span class="text-muted">--</span>
                                                                             <?php endif; ?>
                                                                         </td>
                                                                         <td class="text-center text-nowrap">
                                                                             <?php if($dtr->status === 'pending_finance_head'): ?>
                                                                                 <span class="badge bg-info text-dark">Approved by HR</span>
-                                                                                <div class="small text-white-50 mt-1">Awaiting FH Computation</div>
+                                                                                <div class="small text-muted mt-1">Awaiting FH Computation</div>
                                                                             <?php else: ?>
                                                                                 <span class="badge bg-success">Approved</span>
                                                                             <?php endif; ?>

@@ -59,6 +59,60 @@
         font-size: 0.95rem;
     }
 
+    .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #493267 !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #ded0ed;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border-color: #ded0ed !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #eee6f7 !important;
+        color: #493267 !important;
+        font-weight: 800;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #746d80 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #30243c !important;
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #cbd5e1 !important;
+    }
+
     body.dark-mode .dtr-management-page .dtr-empty-state {
         background: #1e293b !important;
         border-color: #64748b !important;
@@ -494,7 +548,7 @@
                                 @foreach ($approvedGroups as $branchKey => $branchDTRs)
                                     @php $branchName = $branchDTRs->first()?->employeeProfile?->branch?->branch_name ?? 'Unassigned Branch'; @endphp
                                     <div class="mb-4">
-                                        <div class="fw-bold text-white mb-2 border-bottom pb-2">
+                                        <div class="fw-bold approved-dtr-branch mb-2 border-bottom pb-2">
                                             <i class="fas fa-building me-2 text-info"></i>{{ $branchName }}
                                         </div>
                                         @php
@@ -504,7 +558,7 @@
                                             @php $period = $periodDTRs->first(); @endphp
                                             <div class="mb-3">
                                                 @php $periodPanelId = 'approved-period-' . md5($branchKey . '-' . $branchName . '-' . $periodKey); @endphp
-                                                <button class="btn btn-link text-decoration-none text-start text-white-50 small fw-semibold p-0 mb-2 w-100"
+                                                <button class="btn btn-link text-decoration-none text-start approved-dtr-period small fw-semibold p-0 mb-2 w-100"
                                                         type="button"
                                                         data-bs-toggle="collapse"
                                                         data-bs-target="#{{ $periodPanelId }}"
@@ -517,8 +571,8 @@
                                                 </button>
                                                 <div id="{{ $periodPanelId }}" class="collapse">
                                                     <div class="table-responsive">
-                                                        <table class="table table-striped table-hover table-sm align-middle mb-0" style="color: white;">
-                                                            <thead style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1);">
+                                                        <table class="table table-striped table-hover table-sm align-middle mb-0 approved-dtr-table">
+                                                            <thead>
                                                                 <tr>
                                                                     <th>Employee</th>
                                                                     <th>Period</th>
@@ -531,10 +585,10 @@
                                                             </thead>
                                                             <tbody>
                                                                 @foreach ($periodDTRs as $dtr)
-                                                                    <tr style="border-color: rgba(255,255,255,0.05);">
+                                                                    <tr>
                                                                         <td class="text-wrap" style="min-width: 180px;">
                                                                             <strong>{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</strong>
-                                                                            <div class="text-white-50 small">{{ $dtr->employeeProfile->employee_number }}</div>
+                                                                            <div class="text-muted small">{{ $dtr->employeeProfile->employee_number }}</div>
                                                                         </td>
                                                                         <td class="text-wrap" style="min-width: 160px;">{{ $dtr->period_start->format('M d') }} - {{ $dtr->period_end->format('M d, Y') }}</td>
                                                                         <td class="text-center text-nowrap">{{ $dtr->getDaysPresent() }}/{{ $dtr->getWorkingDays() }}</td>
@@ -544,13 +598,13 @@
                                                                             @if ($ot > 0)
                                                                                 <span class="badge bg-warning">{{ number_format($ot, 1) }} hrs</span>
                                                                             @else
-                                                                                <span class="text-white-50">--</span>
+                                                                                <span class="text-muted">--</span>
                                                                             @endif
                                                                         </td>
                                                                         <td class="text-center text-nowrap">
                                                                             @if ($dtr->status === 'pending_finance_head')
                                                                                 <span class="badge bg-info text-dark">Approved by HR</span>
-                                                                                <div class="small text-white-50 mt-1">Awaiting FH Computation</div>
+                                                                                <div class="small text-muted mt-1">Awaiting FH Computation</div>
                                                                             @else
                                                                                 <span class="badge bg-success">Approved</span>
                                                                             @endif
