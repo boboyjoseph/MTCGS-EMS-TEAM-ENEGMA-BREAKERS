@@ -3,7 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="<?php echo e(asset('images/logo.svg')); ?>">
+    <?php
+        $configuredLogoUrl = trim((string) ($homepageSettings['homepage_logo_url'] ?? ''));
+        $landingLogoUrl = $configuredLogoUrl !== '' ? $configuredLogoUrl : asset('images/logo.jpg');
+    ?>
+    <link rel="icon" type="image/jpeg" href="<?php echo e($landingLogoUrl); ?>">
     <title><?php echo e($homepageSettings['homepage_hero_title'] ?? 'MTCGS EMS'); ?></title>
     <link rel="preload" as="image" href="<?php echo e(asset('images/landing-slide-1.webp')); ?>" fetchpriority="high">
     <?php echo app('Illuminate\Foundation\Vite')(['resources/css/landing.css', 'resources/js/landing.js']); ?>
@@ -420,7 +424,7 @@
     <nav class="navbar navbar-expand-lg sticky-top shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold d-flex align-items-center" href="<?php echo e(url('/')); ?>">
-                <img src="<?php echo e(asset('images/logo.svg')); ?>" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
+                <img src="<?php echo e($landingLogoUrl); ?>" alt="MTCGS" width="64" height="64" style="width:64px;height:64px;object-fit:contain;border-radius:50%;object-fit:cover" decoding="async" fetchpriority="high" onerror="this.onerror=null;this.src='<?php echo e(asset('images/logo.jpg')); ?>'">
                 <span class="ms-2" style="font-size: 1.3rem;">MTCGS EMS</span>
             </a>
 
