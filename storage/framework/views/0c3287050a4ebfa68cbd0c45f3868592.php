@@ -223,17 +223,62 @@
         </div>
         <div class="card-body">
             <p class="mb-3">Download the installer for the branch where the kiosk is assigned. It includes the Attendance and Enrollment desktop apps.</p>
+            <?php
+                $branchInstallers = collect(App\Models\Branch::with(['devices' => function ($query) {
+                    $query->whereIn('device_type', ['biometric_scanner', 'kiosk']);
+                }])->orderBy('branch_name')->get())->map(function ($branch) {
+                    $serialNumbers = $branch->devices->pluck('serial_number')->filter()->map(fn ($serial) => strtoupper(trim($serial)));
+                    $installer = null;
+                    $manifest = null;
+
+                    foreach ($serialNumbers as $serial) {
+                        $branchKey = match ($serial) {
+                            'J320E01822' => 'buhi',
+                            'J62OE23640' => 'iriga',
+                            default => null,
+                        };
+                        if (!$branchKey) continue;
+
+                        $manifestPath = public_path("updates/$branchKey.json");
+                        $manifestData = is_file($manifestPath)
+                            ? json_decode(file_get_contents($manifestPath), true)
+                            : null;
+                        $installerUrl = $manifestData['installer_url'] ?? null;
+                        if ($installerUrl) {
+                            $manifest = $manifestData;
+                            $installer = $installerUrl;
+                            break;
+                        }
+                    }
+
+                    $firstDevice = $branch->devices->first();
+
+                    return (object) [
+                        'branch' => $branch,
+                        'installer' => $installer,
+                        'manifest' => $manifest,
+                        'serialNumbers' => $serialNumbers,
+                        'device' => $firstDevice,
+                    ];
+                });
+            ?>
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary"
-                   href="<?php echo e(url('/updates/MTCGS-Biometric-Setup-buhi-1.0.5-J320E01822.exe')); ?>"
-                   download>
-                    <i class="fas fa-download me-1"></i> Download Buhi App
-                </a>
-                <a class="btn btn-primary"
-                   href="<?php echo e(url('/updates/MTCGS-Biometric-Setup-iriga-1.0.5-J62OE23640.exe')); ?>"
-                   download>
-                    <i class="fas fa-download me-1"></i> Download Iriga App
-                </a>
+                <?php $__empty_1 = true; $__currentLoopData = $branchInstallers; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $entry): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
+                    <?php if($entry->installer): ?>
+                        <a class="btn btn-primary" href="<?php echo e($entry->installer); ?>" download>
+                            <i class="fas fa-download me-1"></i> Download <?php echo e($entry->branch->branch_name); ?> App
+                            <?php if(($entry->manifest['version'] ?? null)): ?>
+                                <span class="ms-1 opacity-75">v<?php echo e($entry->manifest['version']); ?></span>
+                            <?php endif; ?>
+                        </a>
+                    <?php elseif($entry->device): ?>
+                        <a class="btn btn-outline-primary" href="<?php echo e(route('admin.devices.show', $entry->device)); ?>" title="Open the registered device and download or refresh its private setup package.">
+                            <i class="fas fa-cog me-1"></i> <?php echo e($entry->branch->branch_name); ?> Setup Package
+                        </a>
+                    <?php endif; ?>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
+                    <span class="text-muted">No branches available.</span>
+                <?php endif; ?>
             </div>
         </div>
     </div>
