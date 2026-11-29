@@ -58,6 +58,35 @@
         color: #30293d;
     }
 
+    .dtr-management-page #pending-tab-pane .pending-dtr-table {
+        width: 100%;
+        min-width: 820px;
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #8e6ab8 !important;
+        border-collapse: separate !important;
+        border-spacing: 0;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table th,
+    .dtr-management-page #pending-tab-pane .pending-dtr-table td {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #cbd5e1 !important;
+        opacity: 1 !important;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table thead th {
+        background: #eee6f7 !important;
+        color: #493267 !important;
+        font-weight: 800 !important;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table .dtr-employee-name,
+    .dtr-management-page #pending-tab-pane .pending-dtr-table .dtr-time-label {
+        color: #30293d !important;
+    }
+
     body.dark-mode .dtr-management-page .tab-pane,
     body.dark-mode .dtr-management-page .tab-pane .table-responsive,
     body.dark-mode .dtr-management-page .tab-pane .table-responsive table,
@@ -272,7 +301,7 @@
                                                 }
                                             ?>
 
-                                            <table class="table table-sm align-middle mb-0" style="border-collapse: collapse; border: 1px solid #c8ced6;">
+                                            <table class="table table-sm align-middle mb-0 pending-dtr-table" style="border-collapse: collapse; border: 1px solid #c8ced6;">
                                                 <thead class="table-light">
                                                     <tr>
                                                         <th class="text-uppercase small text-muted fw-semibold" style="min-width: 180px; border: 1px solid #c8ced6; background-color: #f8f9fa; padding: 0.85rem 0.75rem;">Employee</th>
