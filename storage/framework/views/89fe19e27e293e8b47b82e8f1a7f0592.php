@@ -37,6 +37,40 @@
     body.dark-mode .dtr-management-page .dtr-management-hero {
         background: #493267 !important;
     }
+
+    .dtr-management-page .tab-pane,
+    .dtr-management-page .tab-pane .table-responsive {
+        min-height: 240px;
+    }
+
+    .dtr-management-page .table-responsive table {
+        background: #ffffff;
+        color: #30293d;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive table,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive tbody,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive tr,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive td {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive th,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive thead,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive thead th {
+        background-color: #30243c !important;
+        color: #f8fafc !important;
+        border-color: #5c476e !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-muted,
+    body.dark-mode .dtr-management-page .tab-pane .small {
+        color: #cbd5e1 !important;
+    }
 </style>
 
 <div class="container-fluid py-4 dtr-management-page">
