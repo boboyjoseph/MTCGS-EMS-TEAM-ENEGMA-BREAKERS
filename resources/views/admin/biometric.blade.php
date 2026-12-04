@@ -88,6 +88,44 @@
         border: 2px solid rgba(13, 110, 253, 0.2);
     }
 
+    .admin-fingerprint-registration {
+        max-width: 520px;
+        margin: 0 auto 0.75rem;
+        border: 0 !important;
+        box-shadow: none !important;
+        background: transparent !important;
+    }
+
+    .admin-fingerprint-registration .card-header {
+        padding: 0.55rem 0;
+        border: 0;
+        background: transparent !important;
+        text-align: center;
+    }
+
+    .admin-fingerprint-registration .card-body {
+        padding: 0.25rem 0 0.5rem;
+        border: 0;
+        background: transparent !important;
+    }
+
+    .admin-fingerprint-registration .fingerprint-status-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        min-width: 210px;
+        padding: 0.55rem 1rem;
+        border-radius: 6px;
+        background: #f59e0b;
+        color: #ffffff;
+        font-weight: 700;
+    }
+
+    .admin-fingerprint-registration .alert {
+        margin-bottom: 0;
+    }
+
     .biometric-profile-initials {
         display: inline-flex;
         align-items: center;
@@ -187,17 +225,62 @@
         </div>
         <div class="card-body">
             <p class="mb-3">Download the installer for the branch where the kiosk is assigned. It includes the Attendance and Enrollment desktop apps.</p>
+            @php
+                $branchInstallers = collect(App\Models\Branch::with(['devices' => function ($query) {
+                    $query->whereIn('device_type', ['biometric_scanner', 'kiosk']);
+                }])->orderBy('branch_name')->get())->map(function ($branch) {
+                    $serialNumbers = $branch->devices->pluck('serial_number')->filter()->map(fn ($serial) => strtoupper(trim($serial)));
+                    $installer = null;
+                    $manifest = null;
+
+                    foreach ($serialNumbers as $serial) {
+                        $branchKey = match ($serial) {
+                            'J320E01822' => 'buhi',
+                            'J62OE23640' => 'iriga',
+                            default => null,
+                        };
+                        if (!$branchKey) continue;
+
+                        $manifestPath = public_path("updates/$branchKey.json");
+                        $manifestData = is_file($manifestPath)
+                            ? json_decode(file_get_contents($manifestPath), true)
+                            : null;
+                        $installerUrl = $manifestData['installer_url'] ?? null;
+                        if ($installerUrl) {
+                            $manifest = $manifestData;
+                            $installer = $installerUrl;
+                            break;
+                        }
+                    }
+
+                    $firstDevice = $branch->devices->first();
+
+                    return (object) [
+                        'branch' => $branch,
+                        'installer' => $installer,
+                        'manifest' => $manifest,
+                        'serialNumbers' => $serialNumbers,
+                        'device' => $firstDevice,
+                    ];
+                });
+            @endphp
             <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-primary"
-                   href="{{ url('/updates/MTCGS-Biometric-Setup-buhi-1.0.5-J320E01822.exe') }}"
-                   download>
-                    <i class="fas fa-download me-1"></i> Download Buhi App
-                </a>
-                <a class="btn btn-primary"
-                   href="{{ url('/updates/MTCGS-Biometric-Setup-iriga-1.0.5-J62OE23640.exe') }}"
-                   download>
-                    <i class="fas fa-download me-1"></i> Download Iriga App
-                </a>
+                @forelse($branchInstallers as $entry)
+                    @if($entry->installer)
+                        <a class="btn btn-primary" href="{{ $entry->installer }}" download>
+                            <i class="fas fa-download me-1"></i> Download {{ $entry->branch->branch_name }} App
+                            @if(($entry->manifest['version'] ?? null))
+                                <span class="ms-1 opacity-75">v{{ $entry->manifest['version'] }}</span>
+                            @endif
+                        </a>
+                    @elseif($entry->device)
+                        <a class="btn btn-outline-primary" href="{{ route('admin.devices.show', $entry->device) }}" title="Open the registered device and download or refresh its private setup package.">
+                            <i class="fas fa-cog me-1"></i> {{ $entry->branch->branch_name }} Setup Package
+                        </a>
+                    @endif
+                @empty
+                    <span class="text-muted">No branches available.</span>
+                @endforelse
             </div>
         </div>
     </div>
@@ -206,8 +289,8 @@
     <!-- Admin / Branch Head's Own DTR Card -->
     @if($adminProfile && $canSelfRegisterAdminFingerprint && !$isHrAdmin)
     <div class="row mb-4">
-        <div class="col-md-6 mx-auto">
-            <div class="card shadow-sm">
+        <div class="col-12">
+            <div class="admin-fingerprint-registration">
                 <div class="card-header bg-white">
                     <h5 class="mb-0"><i class="fas fa-user-shield text-primary me-2"></i> My Admin Fingerprint</h5>
                 </div>
@@ -221,10 +304,9 @@
                             An employee number, first name, and last name are required in your admin profile before fingerprint enrollment.
                         </div>
                     @else
-                        <div id="adminFingerprintStatus" class="alert alert-info d-none" role="status"></div>
-                        <button id="registerAdminFingerprintButton" onclick="window.registerAdminFingerprint()" class="btn btn-primary">
-                            <i class="fas fa-fingerprint"></i> Register My Fingerprint
-                        </button>
+                        <div id="adminFingerprintStatus" class="fingerprint-status-badge" role="status">
+                            <i class="fas fa-fingerprint"></i> Not Registered
+                        </div>
                     @endif
                 </div>
             </div>
@@ -242,12 +324,9 @@
                 <div class="card-body text-center">
                     <div id="adminAttendanceStatus">
                         @if(!$adminProfile->is_fingerprint_registered)
-                            <div class="alert alert-warning">
-                                <i class="fas fa-exclamation-triangle"></i> Please register your fingerprint first.
+                            <div class="alert alert-warning mb-0">
+                                <i class="fas fa-exclamation-triangle"></i> Fingerprint Status: Not Registered
                             </div>
-                            <button onclick="window.registerAdminFingerprint()" class="btn btn-primary">
-                                <i class="fas fa-fingerprint"></i> Register My Fingerprint
-                            </button>
                         @elseif(!$todayAttendance || !$todayAttendance->am_in || !$todayAttendance->am_out || !$todayAttendance->pm_in || !$todayAttendance->pm_out)
                             @php
                                 $adminAttendanceButtonClass = 'success';

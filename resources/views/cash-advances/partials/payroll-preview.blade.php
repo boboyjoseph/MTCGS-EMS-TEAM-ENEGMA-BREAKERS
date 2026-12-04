@@ -46,8 +46,10 @@
     </div>
 @endforelse
 
-<div class="text-end mb-4">
-    <a href="{{ route('cash-advances.history', request()->query('scope') === 'my' ? ['scope' => 'my'] : []) }}" class="btn btn-sm btn-outline-primary">
-        <i class="fas fa-history me-1"></i> View Full History
-    </a>
-</div>
+@if(request()->routeIs('cash-advances.index', 'cash-advances.history'))
+    <div class="text-end mb-4">
+        <a href="{{ route('cash-advances.history', request()->query('scope') === 'my' ? ['scope' => 'my'] : []) }}" class="btn btn-sm btn-outline-primary">
+            <i class="fas fa-history me-1"></i> View Full History
+        </a>
+    </div>
+@endif

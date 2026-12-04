@@ -30,9 +30,13 @@ class EmployeeController extends Controller
         $user = Auth::user();
         if ($user->isFinanceOfficer()) {
             $profile = $user->getFinanceProfile();
-            return $profile?->branch_id ?? $user->branch_id ?? 1;
+            return $profile?->branch_id
+                ?? $user->getEffectiveBranchId()
+                ?? $user->branch_id
+                ?? 1;
         }
-        return $user->branch_id ?? 1;
+
+        return $user->getEffectiveBranchId() ?? $user->branch_id ?? 1;
     }
     
     public function index()

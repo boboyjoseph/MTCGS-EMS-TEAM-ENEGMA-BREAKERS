@@ -8,9 +8,6 @@
     <link rel="icon" type="image/jpeg" href="{{ asset('images/logo.jpg') }}?v=20261020">
     <title>MTCGS-EMS - @yield('title')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         /* ===== Base ===== */
         :root {
@@ -83,6 +80,30 @@
             font-size: 1.05rem;
         }
         .sidebar-header small { color: rgba(255,255,255,0.72); font-size: 0.72rem; }
+
+        .sidebar-header #active-branch-select {
+            width: 100%;
+            min-height: 38px;
+            padding: 0.45rem 2rem 0.45rem 0.65rem;
+            border: 1px solid #b89ae2;
+            border-radius: 6px;
+            background-color: #ffffff;
+            color: #2e2440;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-overflow: ellipsis;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+        }
+
+        .sidebar-header #active-branch-select:focus {
+            border-color: #d7c5ef;
+            box-shadow: 0 0 0 0.18rem rgba(199, 175, 232, 0.28);
+        }
+
+        .sidebar-header #active-branch-select option {
+            background: #ffffff;
+            color: #2e2440;
+        }
 
         .sidebar-nav { padding: 0.7rem 0.7rem; flex: 1; }
         .nav-section { margin: 0.35rem 0 0.55rem; }
@@ -406,6 +427,20 @@
             position: relative;
         }
         .dashboard-hero .card-body { padding: 1.5rem 1.75rem; position: relative; z-index: 1; }
+        .dashboard-hero h1,
+        .dashboard-hero h2,
+        .dashboard-hero h3,
+        .dashboard-hero h4,
+        .dashboard-hero h5,
+        .dashboard-hero h6,
+        .dashboard-hero p,
+        .dashboard-hero .welcome-title,
+        .dashboard-hero .display-6,
+        .dashboard-hero .opacity-90 {
+            color: #ffffff !important;
+            opacity: 1 !important;
+            text-shadow: 0 1px 2px rgba(30, 20, 45, 0.35);
+        }
 
         .dashboard-stat-card {
             border: 0;
@@ -499,6 +534,19 @@
         body.dark-mode .module-section-header-alt { background: #60477d !important; border-color: #80639d !important; color: #fff !important; }
         body.dark-mode .bg-theme-purple { background-color: #603c91 !important; color: #fff !important; }
         body.dark-mode .dashboard-hero { background: #39294c; background-image: none; }
+        body.dark-mode .dashboard-hero h1,
+        body.dark-mode .dashboard-hero h2,
+        body.dark-mode .dashboard-hero h3,
+        body.dark-mode .dashboard-hero h4,
+        body.dark-mode .dashboard-hero h5,
+        body.dark-mode .dashboard-hero h6,
+        body.dark-mode .dashboard-hero p,
+        body.dark-mode .dashboard-hero .welcome-title,
+        body.dark-mode .dashboard-hero .display-6,
+        body.dark-mode .dashboard-hero .opacity-90 {
+            color: #ffffff !important;
+            opacity: 1 !important;
+        }
         body.dark-mode .dashboard-stat-card { color: var(--text-color); }
         body.dark-mode .profile-page .fw-semibold,
         body.dark-mode .profile-page .text-dark { color: var(--text-color) !important; }
@@ -1548,7 +1596,6 @@
             window.setTimeout(() => toast.remove(), normalizedType === 'error' ? 8000 : 5000);
         };
     </script>
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     @stack('scripts')
     <script>
         (() => {

@@ -578,9 +578,19 @@ class DashboardController extends Controller
             && in_array($user->role, ['finance_officer', 'finance_head'], true)
             && $profileBranchId === $user->getEffectiveBranchId();
         $canViewBranchProfile = in_array($user->role, ['finance_officer', 'finance_head'], true)
-            && $profileBranchId === $user->getEffectiveBranchId();
+            && (
+                $profileBranchId === $user->getEffectiveBranchId()
+                || (int) ($profileBranchId ?? 0) === (int) ($profile->branch_id ?? 0)
+            );
         abort_unless($profile->user_id === $user->id || $user->isAdmin() || $canViewBranchProfile, 403);
-        abort_unless($profile->profile_photo && Storage::disk('public')->exists($profile->profile_photo), 404);
+
+        if (!$profile->profile_photo || !Storage::disk('public')->exists($profile->profile_photo)) {
+            return response()->file(public_path('images/default-avatar.svg'), [
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+                'Pragma' => 'no-cache',
+                'Content-Type' => 'image/svg+xml',
+            ]);
+        }
 
         return response()->file(Storage::disk('public')->path($profile->profile_photo), [
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',

@@ -17,4 +17,9 @@ class Branch extends Model
     {
         return $this->employees()->count();
     }
+
+    public function devices()
+    {
+        return $this->hasMany(Device::class, 'branch_id');
+    }
 }

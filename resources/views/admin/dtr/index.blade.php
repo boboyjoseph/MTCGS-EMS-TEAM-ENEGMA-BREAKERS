@@ -36,8 +36,172 @@
         border-color: #80639d #80639d #603c91;
     }
 
+    .dtr-management-page .dtr-employee-name,
+    .dtr-management-page .dtr-time-label {
+        color: #30293d;
+    }
+
+    body.dark-mode .dtr-management-page .dtr-employee-name,
+    body.dark-mode .dtr-management-page .dtr-time-label {
+        color: #f8fafc !important;
+    }
+
+    .dtr-management-page .dtr-empty-state {
+        min-height: 120px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        background: #eef6ff !important;
+        border: 1px solid #93c5fd !important;
+        color: #1e3a5f !important;
+        font-weight: 700;
+        font-size: 0.95rem;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #493267 !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #ded0ed;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border-color: #ded0ed !important;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #eee6f7 !important;
+        color: #493267 !important;
+        font-weight: 800;
+    }
+
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #746d80 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-branch,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-period {
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table th,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table td,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table tr {
+        background: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table thead th {
+        background: #30243c !important;
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-white-50,
+    body.dark-mode .dtr-management-page #approved-tab-pane .approved-dtr-table .text-muted {
+        color: #cbd5e1 !important;
+    }
+
+    body.dark-mode .dtr-management-page .dtr-empty-state {
+        background: #1e293b !important;
+        border-color: #64748b !important;
+        color: #f8fafc !important;
+    }
+
     body.dark-mode .dtr-management-page .dtr-management-hero {
         background: #493267 !important;
+    }
+
+    .dtr-management-page .tab-pane,
+    .dtr-management-page .tab-pane .table-responsive {
+        min-height: 240px;
+    }
+
+    .dtr-management-page .table-responsive table {
+        background: #ffffff;
+        color: #30293d;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table {
+        width: 100%;
+        min-width: 820px;
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #8e6ab8 !important;
+        border-collapse: separate !important;
+        border-spacing: 0;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table th,
+    .dtr-management-page #pending-tab-pane .pending-dtr-table td {
+        background: #ffffff !important;
+        color: #30293d !important;
+        border: 1px solid #cbd5e1 !important;
+        opacity: 1 !important;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table thead th {
+        background: #eee6f7 !important;
+        color: #493267 !important;
+        font-weight: 800 !important;
+    }
+
+    .dtr-management-page #pending-tab-pane .pending-dtr-table .dtr-employee-name,
+    .dtr-management-page #pending-tab-pane .pending-dtr-table .dtr-time-label {
+        color: #30293d !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive table,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive tbody,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive tr,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive td {
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive th,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive thead,
+    body.dark-mode .dtr-management-page .tab-pane .table-responsive thead th {
+        background-color: #30243c !important;
+        color: #f8fafc !important;
+        border-color: #5c476e !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-muted,
+    body.dark-mode .dtr-management-page .tab-pane .small {
+        color: #cbd5e1 !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-dark,
+    body.dark-mode .dtr-management-page .tab-pane .fw-bold,
+    body.dark-mode .dtr-management-page .tab-pane .fw-semibold,
+    body.dark-mode .dtr-management-page .tab-pane td,
+    body.dark-mode .dtr-management-page .tab-pane th,
+    body.dark-mode .dtr-management-page .tab-pane span,
+    body.dark-mode .dtr-management-page .tab-pane div {
+        color: #f8fafc !important;
+    }
+
+    body.dark-mode .dtr-management-page .tab-pane .text-danger,
+    body.dark-mode .dtr-management-page .tab-pane .text-warning,
+    body.dark-mode .dtr-management-page .tab-pane .text-success,
+    body.dark-mode .dtr-management-page .tab-pane .text-info,
+    body.dark-mode .dtr-management-page .tab-pane .text-primary {
+        filter: brightness(1.35);
     }
 </style>
 
@@ -166,14 +330,14 @@
                 <div class="card-body p-3">
                     <ul class="nav nav-tabs mb-3 dtr-tabs" role="tablist">
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link active" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-tab-pane" type="button" role="tab" aria-controls="pending-tab-pane" aria-selected="true">Pending DTRs</button>
+                            <button class="nav-link {{ $pendingDTRs->count() > 0 ? 'active' : '' }}" id="pending-tab" data-bs-toggle="tab" data-bs-target="#pending-tab-pane" type="button" role="tab" aria-controls="pending-tab-pane" aria-selected="{{ $pendingDTRs->count() > 0 ? 'true' : 'false' }}">Pending DTRs</button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved-tab-pane" type="button" role="tab" aria-controls="approved-tab-pane" aria-selected="false">Approved DTRs</button>
+                            <button class="nav-link {{ $pendingDTRs->count() === 0 ? 'active' : '' }}" id="approved-tab" data-bs-toggle="tab" data-bs-target="#approved-tab-pane" type="button" role="tab" aria-controls="approved-tab-pane" aria-selected="{{ $pendingDTRs->count() === 0 ? 'true' : 'false' }}">Approved DTRs</button>
                         </li>
                     </ul>
                     <div class="tab-content">
-                        <div class="tab-pane fade show active" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab">
+                        <div class="tab-pane fade {{ $pendingDTRs->count() > 0 ? 'show active' : '' }}" id="pending-tab-pane" role="tabpanel" aria-labelledby="pending-tab">
                             @if ($pendingDTRs->count() > 0)
                                 @php
                             $pendingGroups = Auth::user()->isSuperAdmin() ? $pendingDTRs->groupBy(fn($dtr) => $dtr->employeeProfile?->branch_id ?? 'unassigned') : [null => $pendingDTRs];
@@ -212,7 +376,7 @@
                                                 }
                                             @endphp
 
-                                            <table class="table table-sm align-middle mb-0" style="border-collapse: collapse; border: 1px solid #c8ced6;">
+                                            <table class="table table-sm align-middle mb-0 pending-dtr-table" style="border-collapse: collapse; border: 1px solid #c8ced6;">
                                                 <thead class="table-light">
                                                     <tr>
                                                         <th class="text-uppercase small text-muted fw-semibold" style="min-width: 180px; border: 1px solid #c8ced6; background-color: #f8f9fa; padding: 0.85rem 0.75rem;">Employee</th>
@@ -254,7 +418,7 @@
                                                         @endphp
                                                         <tr>
                                                             <td class="text-wrap align-middle" style="min-width: 180px; border: 1px solid #c8ced6; padding: 0.8rem 0.75rem; min-height: 72px;">
-                                                                <div class="fw-bold text-dark">{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</div>
+                                                                <div class="fw-bold dtr-employee-name">{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</div>
                                                                 <div class="small text-muted">{{ $dtr->employeeProfile->employee_number }}</div>
                                                             </td>
                                                             @foreach ($periodHeaders as $headerDate)
@@ -316,9 +480,9 @@
                                                                 @endphp
                                                                 <td class="text-center align-middle" style="min-width: 76px; width: 90px; border: 1px solid #c8ced6; padding: 0.5rem 0.2rem; min-height: 72px; text-align: center; vertical-align: middle;">
                                                                     @if ($log && $hasAnyAttendanceTime && !$approvedLeave)
-                                                                        <div class="small fw-semibold text-dark">IN</div>
+                                                                        <div class="small fw-semibold dtr-time-label">IN</div>
                                                                         <div class="{{ $inTimeClass }}">{{ $log->am_in ? $log->am_in->format('h:i A') : '--' }}</div>
-                                                                        <div class="small fw-semibold text-dark mt-1">OUT</div>
+                                                                        <div class="small fw-semibold dtr-time-label mt-1">OUT</div>
                                                                         <div class="{{ $outTimeClass }}">{{ $log->pm_out ? $log->pm_out->format('h:i A') : '--' }}</div>
                                                                     @else
                                                                         <span class="{{ $statusClass }}">
@@ -361,8 +525,8 @@
                                     {{ $pendingDTRs->links() }}
                                 </div>
                             @else
-                                <div class="alert alert-info mb-0" style="background-color: rgba(23,162,184,0.2); border-color: #17a2b8; color: #b8daff;">
-                                    <i class="fas fa-info-circle"></i>
+                                <div class="alert dtr-empty-state mb-0">
+                                    <i class="fas fa-info-circle me-2"></i>
                                     @if (Auth::user()->isBranchAdmin())
                                         No submitted DTRs have been received for this branch yet. Once employees submit their DTRs, they will appear here with the employee name.
                                     @elseif (Auth::user()->isSuperAdmin())
@@ -375,7 +539,7 @@
                         </div>
 
                         <!-- Approved DTRs Tab -->
-                        <div class="tab-pane fade" id="approved-tab-pane" role="tabpanel" aria-labelledby="approved-tab">
+                        <div class="tab-pane fade {{ $pendingDTRs->count() === 0 ? 'show active' : '' }}" id="approved-tab-pane" role="tabpanel" aria-labelledby="approved-tab">
                             @if ($approvedDTRs->count() > 0)
                                 @php
                                     $approvedGroups = $approvedDTRs->groupBy(fn($dtr) => $dtr->employeeProfile?->branch_id ?? 'unassigned');
@@ -384,7 +548,7 @@
                                 @foreach ($approvedGroups as $branchKey => $branchDTRs)
                                     @php $branchName = $branchDTRs->first()?->employeeProfile?->branch?->branch_name ?? 'Unassigned Branch'; @endphp
                                     <div class="mb-4">
-                                        <div class="fw-bold text-white mb-2 border-bottom pb-2">
+                                        <div class="fw-bold approved-dtr-branch mb-2 border-bottom pb-2">
                                             <i class="fas fa-building me-2 text-info"></i>{{ $branchName }}
                                         </div>
                                         @php
@@ -394,7 +558,7 @@
                                             @php $period = $periodDTRs->first(); @endphp
                                             <div class="mb-3">
                                                 @php $periodPanelId = 'approved-period-' . md5($branchKey . '-' . $branchName . '-' . $periodKey); @endphp
-                                                <button class="btn btn-link text-decoration-none text-start text-white-50 small fw-semibold p-0 mb-2 w-100"
+                                                <button class="btn btn-link text-decoration-none text-start approved-dtr-period small fw-semibold p-0 mb-2 w-100"
                                                         type="button"
                                                         data-bs-toggle="collapse"
                                                         data-bs-target="#{{ $periodPanelId }}"
@@ -407,8 +571,8 @@
                                                 </button>
                                                 <div id="{{ $periodPanelId }}" class="collapse">
                                                     <div class="table-responsive">
-                                                        <table class="table table-striped table-hover table-sm align-middle mb-0" style="color: white;">
-                                                            <thead style="background-color: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.1);">
+                                                        <table class="table table-striped table-hover table-sm align-middle mb-0 approved-dtr-table">
+                                                            <thead>
                                                                 <tr>
                                                                     <th>Employee</th>
                                                                     <th>Period</th>
@@ -421,10 +585,10 @@
                                                             </thead>
                                                             <tbody>
                                                                 @foreach ($periodDTRs as $dtr)
-                                                                    <tr style="border-color: rgba(255,255,255,0.05);">
+                                                                    <tr>
                                                                         <td class="text-wrap" style="min-width: 180px;">
                                                                             <strong>{{ $dtr->employeeProfile->first_name }} {{ $dtr->employeeProfile->last_name }}</strong>
-                                                                            <div class="text-white-50 small">{{ $dtr->employeeProfile->employee_number }}</div>
+                                                                            <div class="text-muted small">{{ $dtr->employeeProfile->employee_number }}</div>
                                                                         </td>
                                                                         <td class="text-wrap" style="min-width: 160px;">{{ $dtr->period_start->format('M d') }} - {{ $dtr->period_end->format('M d, Y') }}</td>
                                                                         <td class="text-center text-nowrap">{{ $dtr->getDaysPresent() }}/{{ $dtr->getWorkingDays() }}</td>
@@ -434,13 +598,13 @@
                                                                             @if ($ot > 0)
                                                                                 <span class="badge bg-warning">{{ number_format($ot, 1) }} hrs</span>
                                                                             @else
-                                                                                <span class="text-white-50">--</span>
+                                                                                <span class="text-muted">--</span>
                                                                             @endif
                                                                         </td>
                                                                         <td class="text-center text-nowrap">
                                                                             @if ($dtr->status === 'pending_finance_head')
                                                                                 <span class="badge bg-info text-dark">Approved by HR</span>
-                                                                                <div class="small text-white-50 mt-1">Awaiting FH Computation</div>
+                                                                                <div class="small text-muted mt-1">Awaiting FH Computation</div>
                                                                             @else
                                                                                 <span class="badge bg-success">Approved</span>
                                                                             @endif
@@ -479,8 +643,8 @@
                                     {{ $approvedDTRs->links() }}
                                 </div>
                             @else
-                                <div class="alert alert-info mb-0" style="background-color: rgba(23,162,184,0.2); border-color: #17a2b8; color: #b8daff;">
-                                    <i class="fas fa-info-circle"></i> No approved DTRs ready for payroll generation.
+                                <div class="alert dtr-empty-state mb-0">
+                                    <i class="fas fa-info-circle me-2"></i> No approved DTRs ready for payroll generation.
                                 </div>
                             @endif
                         </div>

@@ -9,7 +9,19 @@
     .finance-dashboard .dashboard-stat-card .card-body { display: flex; align-items: center; }
     .finance-dashboard .dashboard-stat-card .d-flex { width: 100%; }
     .finance-dashboard .section-card { height: 100%; }
+    .finance-dashboard .dashboard-hero p {
+        display: inline-block;
+        padding: 0.35rem 0.55rem;
+        border-radius: 6px;
+        background: rgba(30, 20, 45, 0.22);
+        color: #ffffff !important;
+    }
     .finance-dashboard .section-card .card-body { padding: 1.25rem; }
+
+    body.dark-mode .finance-dashboard .dashboard-hero p {
+        background: rgba(15, 23, 42, 0.38);
+        color: #ffffff !important;
+    }
 
     @media (max-width: 991.98px) {
         .finance-dashboard .dashboard-stat-card { min-height: 100px; }
@@ -184,11 +196,8 @@
                     @if(!$financeProfile || !$financeProfile->is_fingerprint_registered)
                         <div class="alert alert-warning mb-3 d-flex align-items-center gap-2">
                             <i class="fas fa-exclamation-triangle"></i>
-                            <span>Please register your fingerprint first.</span>
+                            <span>Fingerprint Status: Not Registered</span>
                         </div>
-                        <button onclick="registerFinanceFingerprint()" class="btn btn-primary btn-lg px-4">
-                            <i class="fas fa-fingerprint me-2"></i> Register Fingerprint
-                        </button>
                     @else
                         <div class="bg-light rounded-3 p-3 mb-3">
                             <div class="text-muted small">Employee</div>
@@ -264,12 +273,9 @@
                 </div>
                 <div class="card-body text-center py-4">
                     @if(!$financeProfile || !$financeProfile->is_fingerprint_registered)
-                        <div class="alert alert-warning">
-                            <i class="fas fa-exclamation-triangle"></i> Please register your fingerprint first.
+                        <div class="alert alert-warning mb-0">
+                            <i class="fas fa-exclamation-triangle"></i> Fingerprint Status: Not Registered
                         </div>
-                        <button onclick="registerFinanceFingerprint()" class="btn btn-primary btn-lg px-5">
-                            <i class="fas fa-fingerprint"></i> Register My Fingerprint
-                        </button>
                     @else
                         @if($myAttendance)
                             <div class="alert alert-success d-inline-block">

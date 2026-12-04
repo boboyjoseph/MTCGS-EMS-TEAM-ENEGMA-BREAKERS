@@ -180,15 +180,10 @@
             <div class="card border-0 shadow-sm text-center h-100">
                 <div class="card-header bg-white"><h5 class="mb-0">Profile Picture</h5></div>
                 <div class="card-body d-flex flex-column align-items-center justify-content-center">
-                    @php
-                        $hasProfilePhoto = $profile->profile_photo && \Illuminate\Support\Facades\Storage::disk('public')->exists($profile->profile_photo);
-                    @endphp
-                    @if($hasProfilePhoto)
-                        <img src="{{ asset('storage/' . ltrim($profile->profile_photo, '/') . '?v=' . $profile->updated_at?->timestamp) }}" alt="{{ $profile->first_name }} {{ $profile->last_name }}" class="rounded-circle border shadow-sm mb-3" style="width: 190px; height: 190px; object-fit: cover;">
+                    @if($profile->profile_photo)
+                        <img src="{{ route('profile.photo', [strtolower(class_basename($profile)), $profile->id]) . '?v=' . $profile->updated_at?->timestamp }}" onerror="this.onerror=null;this.src='{{ asset('images/default-avatar.svg') }}';" alt="{{ $profile->first_name }} {{ $profile->last_name }}" class="rounded-circle border shadow-sm mb-3" style="width: 190px; height: 190px; object-fit: cover;">
                     @else
-                        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm mb-3" style="width: 190px; height: 190px; font-size: 4rem;">
-                            {{ strtoupper(substr($profile->first_name, 0, 1) . substr($profile->last_name, 0, 1)) }}
-                        </div>
+                        <img src="{{ asset('images/default-avatar.svg') }}" alt="{{ $profile->first_name }} {{ $profile->last_name }}" class="rounded-circle border shadow-sm mb-3" style="width: 190px; height: 190px; object-fit: cover;">
                         <p class="text-muted mb-0">No profile picture uploaded</p>
                     @endif
                 </div>
