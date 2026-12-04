@@ -9,90 +9,73 @@ This chart covers the major implemented tasks found in the repository. The sched
 - README and integration guides for feature completion dates.
 - Controller and module inventory for the task breakdown.
 
-Because Git history was cleaned or merged and some commits are generic `all update` commits, exact per-task dates and assignees cannot always be verified. Items marked **Draft** are inferred from modules or role descriptions.
+The repository evidence shows migration milestones in 2025-2026 and active Git implementation activity from September to November 2026. Because many commits are generic `all update` commits, exact implementation dates and individual ownership should be validated during final paper submission.
 
 ## Team and Assignee Legend
 
 | Label | Git or role evidence | Assignment in this chart |
 |---|---|---|
-| Danica | Git author `DANICA-PC\asus` | Major implementation and UI/device work |
-| Ess3x | Git author `Ess3x` | Backend, security, approvals, payroll/UI updates |
-| Joseph - Programming | User-specified role | Core programming, backend, integration, and system implementation |
-| Adrian - Paper | User-specified role | Documentation, project paper, process documentation |
-| Meg - UI Design | User-specified role | UI design and view styling |
-| Development Team | Repository and module evidence | Integration, testing, and process implementation |
+| Joseph - Programming | User-specified role; Git author `Ess3x` | Core programming, backend, integrations, and system logic |
+| Meg - UI Design | User-specified role | UI/UX design, responsive views, and layout styling |
+| Adrian - Paper | User-specified role | Project paper, diagrams, documentation, and references |
+| Danica | Git author `DANICA-PC\asus` | Device, attendance, UI, deployment, and technical support |
+| Development Team | Repository/module evidence | Testing, integration, debugging, and verification |
 
 ## Gantt Chart
 
 ```mermaid
 gantt
-    title MTCGS-EMS Completed Project Tasks
+    title MTCGS-EMS Project Implementation Schedule
     dateFormat YYYY-MM-DD
     axisFormat %b %Y
 
-    section Foundation
-    Authentication and user setup       :done, f1, 2024-01-01, 2025-01-01
-    Branch and employee profiles        :done, f2, 2025-01-01, 2025-05-07
-    Role and authorization structure    :done, f3, 2025-01-01, 2025-05-13
+    section Planning and Foundation
+    Requirements and system analysis       :done, 2025-01-01, 2025-05-04
+    Database foundation and user roles     :done, 2025-05-05, 2025-05-13
+    Branch and employee profile setup      :done, 2025-05-13, 2025-05-20
 
-    section Attendance
-    Attendance logs and time fields     :done, a1, 2025-01-01, 2025-05-10
-    Biometric fingerprint support       :done, a2, 2025-01-01, 2026-05-12
-    MAC/device attendance verification  :done, a3, 2026-09-10, 2026-09-20
-    GPS and device metadata            :done, a4, 2026-09-20, 2026-09-23
-    Attendance notifications           :done, a5, 2026-10-13, 2026-10-14
+    section Accounts and Administration
+    Authentication and account verification :done, 2026-05-04, 2026-08-16
+    Employee creation and approval workflow :done, 2026-08-16, 2026-10-27
+    Role, permission, and branch authority  :done, 2026-10-27, 2026-11-27
 
-    section DTR
-    DTR database and totals            :done, d1, 2026-05-11, 2026-05-11
-    DTR approval workflow              :done, d2, 2026-05-11, 2026-10-14
-    DTR-to-payroll integration         :done, d3, 2026-05-11, 2026-10-14
+    section Attendance and Device System
+    Attendance logs and fingerprint support :done, 2026-05-10, 2026-05-12
+    Device registration and MAC security   :done, 2026-08-30, 2026-09-20
+    GPS, Wi-Fi, and device metadata        :done, 2026-09-20, 2026-09-23
+    Device security and attendance testing :done, 2026-09-23, 2026-10-14
 
-    section Payroll
-    Payroll periods and entries        :done, p1, 2025-05-05, 2025-05-07
-    SSS, PhilHealth, Pag-IBIG, tax     :done, p2, 2025-05-05, 2025-05-07
-    Mandatory deduction processing     :done, p3, 2025-05-07, 2026-05-11
-    Payroll approval stages            :done, p4, 2026-09-01, 2026-09-06
-    Payslip publishing and delivery    :done, p5, 2026-08-15, 2026-09-06
-    Payroll corrections                :done, p6, 2026-09-06, 2026-09-08
+    section DTR and Leave
+    DTR database and total computation     :done, 2026-05-11, 2026-05-11
+    DTR approval and correction workflow   :done, 2026-05-11, 2026-10-14
+    Leave requests and balance management  :done, 2026-08-22, 2026-09-19
+    Leave and attendance integration       :done, 2026-09-19, 2026-09-26
 
-    section Leave and Cash
-    Leave requests and balances        :done, l1, 2025-01-01, 2025-05-09
-    Leave approval workflow            :done, l2, 2026-08-22, 2026-09-19
-    Leave types and incentive credits  :done, l3, 2026-09-19, 2026-09-26
-    Cash advance workflow              :done, c1, 2026-09-04, 2026-10-20
-    Cash charge and installments       :done, c2, 2026-09-19, 2026-10-06
+    section Scheduling and Calendar
+    Shift and work-hour management         :done, 2026-08-27, 2026-09-08
+    Employee schedule assignment           :done, 2026-09-08, 2026-09-24
+    Calendar, holiday, and event approval  :done, 2026-09-24, 2026-11-28
 
-    section Scheduling
-    Shifts and shift assignments       :done, s1, 2026-08-27, 2026-09-08
-    Employee schedule management       :done, s2, 2026-08-27, 2026-11-28
-    Calendar and events                :done, s3, 2026-05-12, 2026-09-24
-    Event approvals and notifications  :done, s4, 2026-09-24, 2026-11-28
+    section Cash and Payroll
+    Payroll periods and deductions         :done, 2026-05-05, 2026-05-11
+    Payroll approval and correction stages :done, 2026-09-01, 2026-09-08
+    Cash advance workflow                  :done, 2026-09-04, 2026-10-20
+    Cash charge and installment processing :done, 2026-09-19, 2026-10-06
+    Payslip publishing and delivery        :done, 2026-10-06, 2026-11-12
 
-    section Administration
-    ID verification and credentials    :done, ad1, 2025-05-05, 2026-08-16
-    Employee creation and approval     :done, ad2, 2026-05-13, 2026-11-27
-    Employee number change approval    :done, ad3, 2026-11-25, 2026-11-25
-    Status change approval             :done, ad4, 2026-08-22, 2026-11-27
-    Admin role and permission management :done, ad5, 2026-10-27, 2026-11-27
-    Branch heads and assignments       :done, ad6, 2026-08-31, 2026-10-27
+    section User Interface
+    Login, dashboard, and core views       :done, 2026-09-15, 2026-10-15
+    Device, calendar, and schedule UI      :done, 2026-10-15, 2026-11-28
+    Responsive UI consistency pass         :done, 2026-11-27, 2026-11-29
 
-    section Devices and Security
-    Device registration and management :done, sec1, 2026-08-30, 2026-10-13
-    Device security and recovery       :done, sec2, 2026-09-10, 2026-10-14
-    Audit logs and notifications       :done, sec3, 2026-08-27, 2026-09-01
-    Content Security Policy and tests  :done, sec4, 2026-11-25, 2026-11-25
+    section Reporting and Quality
+    Reports, notifications, and audit logs :done, 2026-08-27, 2026-10-14
+    Security testing and bug fixes         :done, 2026-10-14, 2026-11-25
+    Database and deployment verification   :done, 2026-10-14, 2026-11-29
 
-    section UI and Site
-    Admin/finance/employee dashboards  :done, ui1, 2025-05-05, 2026-11-29
-    Responsive UI consistency pass     :done, ui2, 2026-11-27, 2026-11-29
-    Homepage posts and carousel        :done, ui3, 2026-09-23, 2026-11-29
-    Site settings and login history    :done, ui4, 2026-09-20, 2026-11-29
-
-    section Quality and Deployment
-    Security testing and verification  :done, q1, 2026-10-14, 2026-11-25
-    Database restore rehearsal         :done, q2, 2026-10-14, 2026-10-14
-    Production deployment verification :done, q3, 2026-10-14, 2026-10-14
-    Paper and project documentation    :done, doc1, 2026-10-13, 2026-12-04
+    section Documentation
+    Project diagrams and system documents  :done, 2026-11-29, 2026-12-04
+    Final Gantt and paper preparation      :done, 2026-12-04, 2026-12-04
 ```
 
 ## Dependencies
@@ -119,17 +102,16 @@ gantt
 
 | Workstream | Primary assignee | Supporting role |
 |---|---|---|
-| Paper and project documentation | Adrian - Paper | Development Team |
-| UI design and responsive views | Meg - UI Design | Danica / Ess3x |
-| Authentication and roles | Joseph - Programming | Ess3x |
+| Project paper and diagrams | Adrian - Paper | Development Team |
+| UI/UX and responsive design | Meg - UI Design | Danica |
+| Authentication and roles | Joseph - Programming | Danica |
 | Attendance and biometric | Joseph - Programming | Danica |
-| DTR and payroll | Joseph - Programming | Ess3x |
-| Leave and cash | Joseph - Programming | Ess3x |
-| Devices and security | Joseph - Programming | Danica / Ess3x |
-| Branches and administration | Joseph - Programming | Danica / Ess3x |
-| Calendar and scheduling | Joseph - Programming | Danica / Ess3x |
-| Testing and deployment | Joseph - Programming | Danica / Ess3x |
+| DTR, leave, and cash | Joseph - Programming | Danica |
+| Payroll and reports | Joseph - Programming | Danica |
+| Branches and schedules | Joseph - Programming | Meg - UI Design |
+| Devices and security | Danica | Joseph - Programming |
+| Testing and deployment | Development Team | Joseph / Danica |
 
 ## Important Note
 
-Git history currently shows 821 commits for `DANICA-PC\asus` and 65 for `Ess3x`. However, the repository contains many generic update commits, so this chart should be validated against each member's own task log or the project's documentation. Joseph is now recorded as the programming assignee; exact names for `Adrian - Paper` and `Meg - UI Design` should be confirmed before the chart is submitted as an official project document.
+Git history shows `DANICA-PC\asus` and `Ess3x` as repository contributors, with many generic update commits. Joseph is assigned to programming work, Meg to UI/UX design, and Adrian to the project paper. Individual task ownership should be checked against each member's final contribution record before submission.
