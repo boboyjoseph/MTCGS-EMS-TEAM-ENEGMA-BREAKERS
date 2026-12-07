@@ -81,7 +81,7 @@
         }
         .sidebar-header small { color: rgba(255,255,255,0.72); font-size: 0.72rem; }
 
-        .sidebar-header #active-branch-select {
+        .sidebar-header .branch-switcher-toggle {
             width: 100%;
             min-height: 38px;
             padding: 0.45rem 2rem 0.45rem 0.65rem;
@@ -93,16 +93,26 @@
             font-weight: 700;
             text-overflow: ellipsis;
             box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
         }
 
-        .sidebar-header #active-branch-select:focus {
+        .sidebar-header .branch-switcher-toggle:focus {
             border-color: #d7c5ef;
             box-shadow: 0 0 0 0.18rem rgba(199, 175, 232, 0.28);
         }
 
-        .sidebar-header #active-branch-select option {
-            background: #ffffff;
-            color: #2e2440;
+        .sidebar-header .branch-switcher-menu {
+            width: 100%;
+            max-height: min(40vh, 15rem);
+            overflow-y: auto;
+        }
+
+        .sidebar-header .branch-switcher-menu .dropdown-item {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            line-height: 1.35;
         }
 
         .sidebar-nav { padding: 0.7rem 0.7rem; flex: 1; }
@@ -780,14 +790,19 @@
                 @if($accessibleBranches->count() > 1)
                     <form method="POST" action="{{ route('active-branch.update') }}" class="mt-3 px-2">
                         @csrf
-                        <label for="active-branch-select" class="form-label text-white small mb-1">Working Branch</label>
-                        <select id="active-branch-select" name="branch_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <label id="active-branch-label" class="form-label text-white small mb-1">Working Branch</label>
+                        <div class="dropdown branch-switcher">
+                            <button id="active-branch-select" type="button" class="btn branch-switcher-toggle dropdown-toggle" data-bs-toggle="dropdown" aria-labelledby="active-branch-label" aria-expanded="false">
+                                {{ $accessibleBranches->firstWhere('id', Auth::user()->getEffectiveBranchId())?->branch_name ?? 'Select branch' }}
+                            </button>
+                            <div class="dropdown-menu branch-switcher-menu" aria-labelledby="active-branch-select">
                             @foreach($accessibleBranches as $branch)
-                                <option value="{{ $branch->id }}" {{ Auth::user()->getEffectiveBranchId() === (int) $branch->id ? 'selected' : '' }}>
+                                <button type="submit" name="branch_id" value="{{ $branch->id }}" class="dropdown-item {{ Auth::user()->getEffectiveBranchId() === (int) $branch->id ? 'active' : '' }}">
                                     {{ $branch->branch_name }}
-                                </option>
+                                </button>
                             @endforeach
-                        </select>
+                            </div>
+                        </div>
                     </form>
                 @endif
             @endif

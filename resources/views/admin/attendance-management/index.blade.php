@@ -6,6 +6,39 @@
 <style>
     .attendance-management-page .attendance-management-hero { background: #493267; }
     .attendance-management-page .attendance-hr-icon { background: #7048a5 !important; }
+    .attendance-management-page .employee-picker { position: relative; }
+    .attendance-management-page .employee-picker-options {
+        position: absolute;
+        top: calc(100% + 0.25rem);
+        left: 0;
+        right: 0;
+        z-index: 1105;
+        max-height: 16rem;
+        overflow-y: auto;
+        padding: 0.3rem;
+        border: 1px solid #d5cde0;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgba(48, 36, 67, 0.18);
+    }
+    .attendance-management-page .employee-picker-option {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 0.65rem;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #30293d;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+    .attendance-management-page .employee-picker-option:hover,
+    .attendance-management-page .employee-picker-option:focus-visible {
+        outline: none;
+        background: #f0eaf7;
+    }
+    .attendance-management-page .employee-picker-option[hidden] { display: none; }
+    .attendance-management-page .employee-picker-options[hidden] { display: none; }
 </style>
 
 <div class="container-fluid py-4 attendance-management-page">
@@ -36,15 +69,22 @@
                 <form method="POST" action="{{ route('admin.dtr.attendance.submit-manual') }}" class="row g-3">
                     @csrf
                     <div class="col-md-4">
-                        <label for="employee_profile_id" class="form-label">Employee</label>
-                        <select id="employee_profile_id" name="employee_profile_id" class="form-select" required>
-                            <option value="">Select employee</option>
+                        @php
+                            $selectedEmployee = $employees->firstWhere('id', (int) old('employee_profile_id'));
+                        @endphp
+                        <label for="employee-search" class="form-label">Employee</label>
+                        <div class="employee-picker">
+                            <input id="employee-search" type="search" class="form-control" placeholder="Search name or employee number" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="{{ $selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : '' }}" required>
+                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="{{ old('employee_profile_id') }}">
+                            <div id="employee-picker-options" class="employee-picker-options" role="listbox" aria-label="Employees" hidden>
                             @foreach ($employees as $employee)
-                                <option value="{{ $employee->id }}" @selected(old('employee_profile_id') == $employee->id)>
+                                <button type="button" class="employee-picker-option" role="option" aria-selected="false" data-employee-id="{{ $employee->id }}" data-search="{{ strtolower($employee->last_name . ' ' . $employee->first_name . ' ' . $employee->employee_number) }}">
                                     {{ $employee->last_name }}, {{ $employee->first_name }} ({{ $employee->employee_number }})
-                                </option>
+                                </button>
                             @endforeach
-                        </select>
+                                <div class="employee-picker-empty text-muted small px-2 py-2" hidden>No matching employees.</div>
+                            </div>
+                        </div>
                         @error('employee_profile_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-2">
@@ -211,4 +251,98 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+    (() => {
+        const searchInput = document.getElementById('employee-search');
+        const selectedEmployeeInput = document.getElementById('employee_profile_id');
+        const optionsPanel = document.getElementById('employee-picker-options');
+
+        if (!searchInput || !selectedEmployeeInput || !optionsPanel) return;
+
+        const employeeOptions = Array.from(optionsPanel.querySelectorAll('.employee-picker-option'));
+        const emptyMessage = optionsPanel.querySelector('.employee-picker-empty');
+
+        const filterEmployees = () => {
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            let visibleCount = 0;
+
+            employeeOptions.forEach((option) => {
+                const matches = option.dataset.search.includes(query);
+                option.hidden = !matches;
+                visibleCount += matches ? 1 : 0;
+            });
+
+            emptyMessage.hidden = visibleCount > 0;
+        };
+
+        const openOptions = () => {
+            filterEmployees();
+            optionsPanel.hidden = false;
+            searchInput.setAttribute('aria-expanded', 'true');
+        };
+
+        const closeOptions = () => {
+            optionsPanel.hidden = true;
+            searchInput.setAttribute('aria-expanded', 'false');
+        };
+
+        searchInput.addEventListener('focus', openOptions);
+        searchInput.addEventListener('input', () => {
+            selectedEmployeeInput.value = '';
+            searchInput.setCustomValidity('');
+            openOptions();
+        });
+
+        optionsPanel.addEventListener('click', (event) => {
+            const option = event.target.closest('.employee-picker-option');
+            if (!option) return;
+
+            selectedEmployeeInput.value = option.dataset.employeeId;
+            searchInput.value = option.textContent.trim();
+            employeeOptions.forEach((employeeOption) => {
+                employeeOption.setAttribute('aria-selected', employeeOption === option ? 'true' : 'false');
+            });
+            searchInput.setCustomValidity('');
+            closeOptions();
+        });
+
+        searchInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeOptions();
+            if (event.key === 'ArrowDown' && !optionsPanel.hidden) {
+                event.preventDefault();
+                optionsPanel.querySelector('.employee-picker-option:not([hidden])')?.focus();
+            }
+        });
+
+        optionsPanel.addEventListener('keydown', (event) => {
+            const options = employeeOptions.filter((option) => !option.hidden);
+            const currentIndex = options.indexOf(document.activeElement);
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                options[(currentIndex + direction + options.length) % options.length]?.focus();
+            }
+            if (event.key === 'Escape') {
+                closeOptions();
+                searchInput.focus();
+            }
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('.employee-picker')) closeOptions();
+        });
+
+        searchInput.form?.addEventListener('submit', (event) => {
+            if (!selectedEmployeeInput.value) {
+                event.preventDefault();
+                searchInput.setCustomValidity('Select an employee from the list.');
+                searchInput.reportValidity();
+            }
+        });
+    })();
+</script>
+@endpush
 @endsection

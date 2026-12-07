@@ -42,7 +42,11 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->actingAs($branchHead)
             ->get(route('admin.attendance-management.index'))
             ->assertOk()
-            ->assertSee('Submit Off-Site Attendance');
+            ->assertSee('Submit Off-Site Attendance')
+            ->assertSee('employee-picker-options', false)
+            ->assertSee('Search name or employee number')
+            ->assertSee('Employee, Off Site (EMP-MANUAL-ATTENDANCE)')
+            ->assertDontSee('<select id="employee_profile_id"', false);
 
         $this->post(route('admin.dtr.attendance.submit-manual'), [
             'employee_profile_id' => $employee->id,
@@ -168,5 +172,39 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
         $this->assertSame('fingerprint', $attendance->fresh()->verification_method);
         $this->assertNull($attendance->fresh()->override_status);
+    }
+
+    public function test_working_branch_dropdown_shows_long_names_and_switches_branch(): void
+    {
+        $primaryBranch = Branch::create([
+            'branch_code' => 'BR-SWITCH-PRIMARY',
+            'branch_name' => 'Mother Theresa Colegio Group of Schools - Buhangin Main Campus',
+            'address' => 'Primary Branch Address',
+        ]);
+        $assignedBranch = Branch::create([
+            'branch_code' => 'BR-SWITCH-ASSIGNED',
+            'branch_name' => 'Mother Theresa Colegio Group of Schools - Iriga Extension Campus',
+            'address' => 'Assigned Branch Address',
+        ]);
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $primaryBranch->id,
+        ]);
+        $branchHead->assignedBranches()->attach($assignedBranch->id, [
+            'assigned_by' => $branchHead->id,
+        ]);
+
+        $this->actingAs($branchHead)
+            ->get(route('admin.attendance-management.index'))
+            ->assertOk()
+            ->assertSee('branch-switcher-menu', false)
+            ->assertSee($primaryBranch->branch_name)
+            ->assertSee($assignedBranch->branch_name);
+
+        $this->post(route('active-branch.update'), [
+            'branch_id' => $assignedBranch->id,
+        ])->assertRedirect();
+
+        $this->assertSame($assignedBranch->id, session('active_branch_id'));
     }
 }

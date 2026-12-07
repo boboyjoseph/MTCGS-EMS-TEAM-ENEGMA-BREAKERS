@@ -4,6 +4,39 @@
 <style>
     .attendance-management-page .attendance-management-hero { background: #493267; }
     .attendance-management-page .attendance-hr-icon { background: #7048a5 !important; }
+    .attendance-management-page .employee-picker { position: relative; }
+    .attendance-management-page .employee-picker-options {
+        position: absolute;
+        top: calc(100% + 0.25rem);
+        left: 0;
+        right: 0;
+        z-index: 1105;
+        max-height: 16rem;
+        overflow-y: auto;
+        padding: 0.3rem;
+        border: 1px solid #d5cde0;
+        border-radius: 6px;
+        background: #fff;
+        box-shadow: 0 8px 24px rgba(48, 36, 67, 0.18);
+    }
+    .attendance-management-page .employee-picker-option {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 0.65rem;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: #30293d;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+    .attendance-management-page .employee-picker-option:hover,
+    .attendance-management-page .employee-picker-option:focus-visible {
+        outline: none;
+        background: #f0eaf7;
+    }
+    .attendance-management-page .employee-picker-option[hidden] { display: none; }
+    .attendance-management-page .employee-picker-options[hidden] { display: none; }
 </style>
 
 <div class="container-fluid py-4 attendance-management-page">
@@ -34,15 +67,22 @@
                 <form method="POST" action="<?php echo e(route('admin.dtr.attendance.submit-manual')); ?>" class="row g-3">
                     <?php echo csrf_field(); ?>
                     <div class="col-md-4">
-                        <label for="employee_profile_id" class="form-label">Employee</label>
-                        <select id="employee_profile_id" name="employee_profile_id" class="form-select" required>
-                            <option value="">Select employee</option>
+                        <?php
+                            $selectedEmployee = $employees->firstWhere('id', (int) old('employee_profile_id'));
+                        ?>
+                        <label for="employee-search" class="form-label">Employee</label>
+                        <div class="employee-picker">
+                            <input id="employee-search" type="search" class="form-control" placeholder="Search name or employee number" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="<?php echo e($selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : ''); ?>" required>
+                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="<?php echo e(old('employee_profile_id')); ?>">
+                            <div id="employee-picker-options" class="employee-picker-options" role="listbox" aria-label="Employees" hidden>
                             <?php $__currentLoopData = $employees; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $employee): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                                <option value="<?php echo e($employee->id); ?>" <?php if(old('employee_profile_id') == $employee->id): echo 'selected'; endif; ?>>
+                                <button type="button" class="employee-picker-option" role="option" aria-selected="false" data-employee-id="<?php echo e($employee->id); ?>" data-search="<?php echo e(strtolower($employee->last_name . ' ' . $employee->first_name . ' ' . $employee->employee_number)); ?>">
                                     <?php echo e($employee->last_name); ?>, <?php echo e($employee->first_name); ?> (<?php echo e($employee->employee_number); ?>)
-                                </option>
+                                </button>
                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                        </select>
+                                <div class="employee-picker-empty text-muted small px-2 py-2" hidden>No matching employees.</div>
+                            </div>
+                        </div>
                         <?php $__errorArgs = ['employee_profile_id'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :
@@ -245,6 +285,100 @@ unset($__errorArgs, $__bag); ?>
         </div>
     </div>
 </div>
+
+<?php $__env->startPush('scripts'); ?>
+<script>
+    (() => {
+        const searchInput = document.getElementById('employee-search');
+        const selectedEmployeeInput = document.getElementById('employee_profile_id');
+        const optionsPanel = document.getElementById('employee-picker-options');
+
+        if (!searchInput || !selectedEmployeeInput || !optionsPanel) return;
+
+        const employeeOptions = Array.from(optionsPanel.querySelectorAll('.employee-picker-option'));
+        const emptyMessage = optionsPanel.querySelector('.employee-picker-empty');
+
+        const filterEmployees = () => {
+            const query = searchInput.value.trim().toLocaleLowerCase();
+            let visibleCount = 0;
+
+            employeeOptions.forEach((option) => {
+                const matches = option.dataset.search.includes(query);
+                option.hidden = !matches;
+                visibleCount += matches ? 1 : 0;
+            });
+
+            emptyMessage.hidden = visibleCount > 0;
+        };
+
+        const openOptions = () => {
+            filterEmployees();
+            optionsPanel.hidden = false;
+            searchInput.setAttribute('aria-expanded', 'true');
+        };
+
+        const closeOptions = () => {
+            optionsPanel.hidden = true;
+            searchInput.setAttribute('aria-expanded', 'false');
+        };
+
+        searchInput.addEventListener('focus', openOptions);
+        searchInput.addEventListener('input', () => {
+            selectedEmployeeInput.value = '';
+            searchInput.setCustomValidity('');
+            openOptions();
+        });
+
+        optionsPanel.addEventListener('click', (event) => {
+            const option = event.target.closest('.employee-picker-option');
+            if (!option) return;
+
+            selectedEmployeeInput.value = option.dataset.employeeId;
+            searchInput.value = option.textContent.trim();
+            employeeOptions.forEach((employeeOption) => {
+                employeeOption.setAttribute('aria-selected', employeeOption === option ? 'true' : 'false');
+            });
+            searchInput.setCustomValidity('');
+            closeOptions();
+        });
+
+        searchInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeOptions();
+            if (event.key === 'ArrowDown' && !optionsPanel.hidden) {
+                event.preventDefault();
+                optionsPanel.querySelector('.employee-picker-option:not([hidden])')?.focus();
+            }
+        });
+
+        optionsPanel.addEventListener('keydown', (event) => {
+            const options = employeeOptions.filter((option) => !option.hidden);
+            const currentIndex = options.indexOf(document.activeElement);
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const direction = event.key === 'ArrowDown' ? 1 : -1;
+                options[(currentIndex + direction + options.length) % options.length]?.focus();
+            }
+            if (event.key === 'Escape') {
+                closeOptions();
+                searchInput.focus();
+            }
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('.employee-picker')) closeOptions();
+        });
+
+        searchInput.form?.addEventListener('submit', (event) => {
+            if (!selectedEmployeeInput.value) {
+                event.preventDefault();
+                searchInput.setCustomValidity('Select an employee from the list.');
+                searchInput.reportValidity();
+            }
+        });
+    })();
+</script>
+<?php $__env->stopPush(); ?>
 <?php $__env->stopSection(); ?>
 
 <?php echo $__env->make('layouts.app', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?><?php /**PATH C:\xampp\htdocs\MTCGS-EMS-TEAM-ENEGMA-BREAKERS\resources\views/admin/attendance-management/index.blade.php ENDPATH**/ ?>
