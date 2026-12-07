@@ -1,55 +1,105 @@
 <?php $__env->startSection('content'); ?>
 <style>
-    .leave-start-date {
-        color: #65a30d;
-        font-weight: 700;
-    }
-
-    .leave-end-date {
-        color: #c026d3;
-        font-weight: 700;
-    }
-
-    .leave-date-range {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        white-space: nowrap;
-        line-height: 1.35;
-    }
-
     .leave-requests-table {
-        min-width: 1100px;
+        width: 100%;
+        min-width: 1050px;
+        table-layout: fixed;
     }
 
     .leave-requests-table th,
     .leave-requests-table td {
         vertical-align: middle;
+        overflow-wrap: break-word;
+    }
+
+    .leave-requests-table thead th {
+        padding: 0.9rem 0.8rem;
+        color: #625a6c;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        white-space: nowrap;
     }
 
     .leave-requests-table td {
-        padding-top: 0.8rem;
-        padding-bottom: 0.8rem;
+        padding: 0.9rem 0.8rem;
     }
 
-    .leave-employee-id,
+    .leave-employee-name {
+        color: #30293d;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+
+    .leave-employee-meta {
+        margin-top: 0.2rem;
+        color: #746d80;
+        font-size: 0.78rem;
+        line-height: 1.35;
+    }
+
+    .leave-date-range {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        white-space: nowrap;
+        font-size: 0.84rem;
+        font-weight: 600;
+    }
+
+    .leave-date-separator {
+        color: #8b8494;
+        font-weight: 400;
+    }
+
     .leave-reason {
-        overflow-wrap: anywhere;
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        line-height: 1.4;
+        color: #4b4454;
     }
 
     .leave-requests-table .badge {
-        white-space: normal;
-        line-height: 1.25;
-    }
-
-    .leave-action-btn {
-        width: 150px;
-        box-sizing: border-box;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 0.25rem;
+        max-width: 100%;
+        min-width: 112px;
+        padding: 0.45rem 0.6rem;
+        white-space: normal;
+        line-height: 1.25;
+        text-align: center;
+    }
+
+    .leave-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.4rem;
+        width: 100%;
+        max-width: 160px;
+        margin: 0 auto;
+    }
+
+    .leave-actions .btn {
+        width: 100%;
+        min-height: 36px;
         white-space: nowrap;
+    }
+
+    .leave-type-badge {
+        display: inline-block;
+        padding: 0.35rem 0.55rem;
+        border: 1px solid #e4deed;
+        border-radius: 5px;
+        background: #faf9fc;
+        color: #493e59;
+        font-size: 0.82rem;
+        font-weight: 600;
     }
 
     body.dark-mode .leave-requests-table tbody tr,
@@ -59,14 +109,28 @@
         color: #f8fafc !important;
     }
 
+    body.dark-mode .leave-employee-name,
+    body.dark-mode .leave-reason,
+    body.dark-mode .leave-type-badge {
+        color: #f8fafc;
+    }
+
+    body.dark-mode .leave-type-badge {
+        background: #273449;
+        border-color: #475569;
+    }
+
     body.dark-mode .leave-requests-table.table-hover tbody tr:hover,
     body.dark-mode .leave-requests-table.table-hover tbody tr:hover td {
         background-color: #273449 !important;
     }
 </style>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1>Leave Requests</h1>
+<div class="d-flex justify-content-between align-items-center gap-3 mb-4 flex-wrap">
+    <div>
+        <h1 class="mb-1">Leave Requests</h1>
+        <div class="text-muted small"><?php echo e(method_exists($leaves, 'total') ? $leaves->total() : count($leaves)); ?> request(s)</div>
+    </div>
     <a href="<?php echo e(route('leave.create')); ?>" class="btn btn-primary">
         <i class="fas fa-plus"></i> File Leave
     </a>
@@ -87,39 +151,51 @@
     <?php endif; ?>
 <?php endif; ?>
 
-<div class="card">
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent py-3">
+        <h2 class="h5 mb-0">Leave register</h2>
+    </div>
     <div class="table-responsive">
-        <table class="table table-hover leave-requests-table">
+        <table class="table table-hover leave-requests-table mb-0">
+            <colgroup>
+                <col style="width: 19%">
+                <col style="width: 10%">
+                <col style="width: 21%">
+                <col style="width: 6%">
+                <col style="width: 16%">
+                <col style="width: 13%">
+                <col style="width: 15%">
+            </colgroup>
             <thead class="table-light">
                 <tr>
-                    <th>Employee ID</th>
-                    <th>Name</th>
-                    <th>Position</th>
+                    <th>Employee</th>
                     <th>Type</th>
-                    <th>Dates</th>
-                    <th>Days</th>
+                    <th class="text-center">Dates</th>
+                    <th class="text-center">Days</th>
                     <th>Reason</th>
-                    <th>Status</th>
+                    <th class="text-center">Status</th>
                     <th class="text-center">Action</th>
                 </tr>
             </thead>
             <tbody>
                 <?php $__empty_1 = true; $__currentLoopData = $leaves ?? []; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $leave): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); $__empty_1 = false; ?>
                     <tr>
-                        <td class="leave-employee-id"><?php echo e(optional($leave->employeeProfile)->employee_number ?? 'N/A'); ?></td>
-                        <td><?php echo e(optional($leave->employeeProfile)->full_name ?? 'N/A'); ?></td>
-                        <td><?php echo e(optional($leave->employeeProfile)->position ?? 'N/A'); ?></td>
-                        <td><?php echo e(ucfirst($leave->leave_type)); ?></td>
                         <td>
+                            <div class="leave-employee-name"><?php echo e(optional($leave->employeeProfile)->full_name ?? 'N/A'); ?></div>
+                            <div class="leave-employee-meta"><?php echo e(optional($leave->employeeProfile)->employee_number ?? 'N/A'); ?></div>
+                            <div class="leave-employee-meta"><?php echo e(optional($leave->employeeProfile)->position ?? 'N/A'); ?></div>
+                        </td>
+                        <td><span class="leave-type-badge"><?php echo e(ucfirst($leave->leave_type)); ?></span></td>
+                        <td class="text-center">
                             <span class="leave-date-range">
-                                <span class="leave-start-date"><?php echo e($leave->start_date->format('M d, Y')); ?></span>
-                                <span class="text-muted">to</span>
-                                <span class="leave-end-date"><?php echo e($leave->end_date->format('M d, Y')); ?></span>
+                                <span><?php echo e($leave->start_date->format('M d, Y')); ?></span>
+                                <span class="leave-date-separator">to</span>
+                                <span><?php echo e($leave->end_date->format('M d, Y')); ?></span>
                             </span>
                         </td>
-                        <td><?php echo e($leave->total_days); ?></td>
-                        <td class="leave-reason"><?php echo e($leave->reason); ?></td>
-                        <td>
+                        <td class="text-center"><span class="badge bg-light text-dark border"><?php echo e($leave->total_days); ?></span></td>
+                        <td><div class="leave-reason" title="<?php echo e($leave->reason); ?>"><?php echo e($leave->reason); ?></div></td>
+                        <td class="text-center">
                             <?php if($leave->status == 'approved'): ?>
                                 <?php if($leave->is_absent): ?>
                                     <span class="badge bg-danger">Approved - Absent</span>
@@ -139,19 +215,20 @@
                             <?php endif; ?>
                         </td>
                         <td class="text-center">
+                            <div class="leave-actions">
                             <?php if(Auth::user()->isAdmin()): ?>
                                 <?php if($leave->status == 'pending' && Auth::user()->isBranchAdmin() && !Auth::user()->isSuperAdmin() && optional($leave->employeeProfile)->user?->admin_type !== 'branch_admin'): ?>
-                                    <a href="<?php echo e(route('leave.approve', $leave->id)); ?>" class="btn btn-sm btn-success leave-action-btn" title="Approve leave request">
+                                    <a href="<?php echo e(route('leave.approve', $leave->id)); ?>" class="btn btn-sm btn-success" title="Approve leave request">
                                         <i class="fas fa-check"></i> Approve & Forward
                                     </a>
-                                    <a href="<?php echo e(route('leave.reject', $leave->id)); ?>" class="btn btn-sm btn-danger leave-action-btn" title="Reject leave request">
+                                    <a href="<?php echo e(route('leave.reject', $leave->id)); ?>" class="btn btn-sm btn-outline-danger" title="Reject leave request">
                                         <i class="fas fa-times"></i> Reject
                                     </a>
                                 <?php elseif(Auth::user()->admin_type === 'super_admin' && in_array($leave->status, ['pending', 'pending_system_admin'], true)): ?>
-                                    <a href="<?php echo e(route('leave.approve', $leave->id)); ?>" class="btn btn-sm btn-success leave-action-btn" title="Approve leave request">
+                                    <a href="<?php echo e(route('leave.approve', $leave->id)); ?>" class="btn btn-sm btn-success" title="Approve leave request">
                                         <i class="fas fa-check"></i> Final Approve
                                     </a>
-                                    <a href="<?php echo e(route('leave.reject', $leave->id)); ?>" class="btn btn-sm btn-danger leave-action-btn" title="Reject leave request">
+                                    <a href="<?php echo e(route('leave.reject', $leave->id)); ?>" class="btn btn-sm btn-outline-danger" title="Reject leave request">
                                         <i class="fas fa-times"></i> Reject
                                     </a>
                                 <?php else: ?>
@@ -164,6 +241,7 @@
                             <?php else: ?>
                                 <span class="text-muted">&mdash;</span>
                             <?php endif; ?>
+                            </div>
                         </td>
                     </tr>
                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); if ($__empty_1): ?>
@@ -176,6 +254,12 @@
             </tbody>
         </table>
     </div>
+    <?php if(method_exists($leaves, 'links')): ?>
+        <div class="card-footer bg-transparent d-flex justify-content-end">
+            <?php echo e($leaves->links()); ?>
+
+        </div>
+    <?php endif; ?>
 </div>
 <?php $__env->stopSection(); ?>
 
