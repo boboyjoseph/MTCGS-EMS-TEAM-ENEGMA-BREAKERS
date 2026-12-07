@@ -8,6 +8,7 @@ use App\Models\AttendanceLog;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Notifications\SystemNotification;
+use App\Services\WorkingDayService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
@@ -655,6 +656,12 @@ class DTRManagementController
             ->firstOrFail();
 
         $attendanceDate = Carbon::parse($validated['attendance_date'])->toDateString();
+        if (!app(WorkingDayService::class)->isWorkingDay($attendanceDate, $branchId)) {
+            return back()->withInput()->withErrors([
+                'attendance_date' => 'Manual time-in/out is allowed only on working days, not weekends, holidays, or suspensions.',
+            ]);
+        }
+
         $attendance = AttendanceLog::forEmployeeProfile(
             $employee->id,
             $employee->user_id,
@@ -694,6 +701,27 @@ class DTRManagementController
         );
 
         return back()->with('success', 'Manual attendance submitted to HR for approval.');
+    }
+
+    public function manualAttendanceDateAvailability(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->isBranchAdmin(), 403);
+
+        $branchId = $user->getEffectiveBranchId();
+        abort_unless($branchId, 422, 'Branch is not assigned.');
+
+        $validated = $request->validate([
+            'date' => 'required|date|before_or_equal:today',
+        ]);
+        $available = app(WorkingDayService::class)->isWorkingDay($validated['date'], $branchId);
+
+        return response()->json([
+            'available' => $available,
+            'message' => $available
+                ? 'Working day. You can enter time-in and time-out.'
+                : 'Time-in/out is unavailable on weekends, holidays, and suspensions.',
+        ]);
     }
 
     /**

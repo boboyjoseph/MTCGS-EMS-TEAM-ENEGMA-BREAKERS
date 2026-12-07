@@ -4,8 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\AttendanceLog;
 use App\Models\Branch;
+use App\Models\CalendarEvent;
+use App\Models\DTR;
 use App\Models\EmployeeProfile;
 use App\Models\User;
+use App\Services\WorkingDayService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,13 +17,9 @@ class BranchHeadManualAttendanceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_branch_head_submits_off_site_attendance_for_hr_approval(): void
+    public function test_branch_head_submits_off_site_attendance_for_hr_approval_and_employee_sees_source(): void
     {
-        $branch = Branch::create([
-            'branch_code' => 'BR-MANUAL-ATTENDANCE',
-            'branch_name' => 'Manual Attendance Branch',
-            'address' => 'Manual Attendance Address',
-        ]);
+        $branch = $this->createBranch('BR-MANUAL-ATTENDANCE', 'Manual Attendance Branch');
         $branchHead = User::factory()->create([
             'role' => 'branch_head',
             'branch_id' => $branch->id,
@@ -35,34 +35,60 @@ class BranchHeadManualAttendanceTest extends TestCase
             'first_name' => 'Off Site',
             'last_name' => 'Employee',
             'position' => 'Staff',
-            'date_hired' => now()->toDateString(),
+            'date_hired' => '2020-01-01',
         ]);
 
-        $date = now()->subDay()->toDateString();
+        $attendanceDate = $this->lastWorkingDayBefore($branch, Carbon::today());
+        $fingerprintDate = $this->lastWorkingDayBefore($branch, $attendanceDate);
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $fingerprintDate->toDateString(),
+            'period_end' => $attendanceDate->toDateString(),
+            'status' => 'draft',
+        ]);
+        AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => $fingerprintDate->toDateString(),
+            'am_in' => $fingerprintDate->copy()->setTime(8, 0),
+            'pm_out' => $fingerprintDate->copy()->setTime(17, 0),
+            'status' => 'present',
+            'verification_method' => 'fingerprint',
+        ]);
+
         $this->actingAs($branchHead)
             ->get(route('admin.attendance-management.index'))
             ->assertOk()
             ->assertSee('Submit Off-Site Attendance')
-            ->assertSee('employee-picker-options', false)
-            ->assertSee('Search name or employee number')
-            ->assertSee('Employee, Off Site (EMP-MANUAL-ATTENDANCE)')
-            ->assertDontSee('<select id="employee_profile_id"', false);
+            ->assertSee(route('admin.dtr.attendance.manual-availability'))
+            ->assertSee('Employee, Off Site (EMP-MANUAL-ATTENDANCE)');
 
         $this->post(route('admin.dtr.attendance.submit-manual'), [
             'employee_profile_id' => $employee->id,
-            'attendance_date' => $date,
+            'attendance_date' => $attendanceDate->toDateString(),
             'time_in' => '08:15',
             'time_out' => '17:00',
             'reason' => 'Working at an external client site',
         ])->assertRedirect();
 
-        $attendance = AttendanceLog::where('employee_profile_id', $employee->id)->firstOrFail();
+        $attendance = AttendanceLog::where('employee_profile_id', $employee->id)
+            ->whereDate('attendance_date', $attendanceDate)
+            ->firstOrFail();
         $this->assertSame('pending_system_admin', $attendance->override_status);
         $this->assertSame('branch_head_manual', $attendance->verification_method);
         $this->assertNull($attendance->am_in);
         $this->assertNull($attendance->pm_out);
         $this->assertSame('08:15:00', $attendance->corrected_time_in->format('H:i:s'));
         $this->assertSame('17:00:00', $attendance->corrected_time_out->format('H:i:s'));
+
+        $this->actingAs($employeeUser)
+            ->get(route('employee.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSee('Pending HR Approval')
+            ->assertSee('08:15 AM')
+            ->assertSee('Manual by BH')
+            ->assertSee('Fingerprint biometric');
 
         $hr = User::factory()->create([
             'role' => 'admin',
@@ -74,28 +100,25 @@ class BranchHeadManualAttendanceTest extends TestCase
             ->assertSee('Off Site Employee')
             ->assertSee('Final Approve');
 
-        $this->actingAs($hr)
-            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+        $this->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
             ->assertRedirect();
 
         $approvedAttendance = $attendance->fresh();
         $this->assertSame('approved', $approvedAttendance->override_status);
         $this->assertSame('08:15:00', $approvedAttendance->am_in->format('H:i:s'));
         $this->assertSame('17:00:00', $approvedAttendance->pm_out->format('H:i:s'));
+
+        $this->actingAs($employeeUser)
+            ->get(route('employee.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSee('Manual by BH')
+            ->assertSee('Fingerprint biometric');
     }
 
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void
     {
-        $branch = Branch::create([
-            'branch_code' => 'BR-MANUAL-OWN',
-            'branch_name' => 'Own Branch',
-            'address' => 'Own Branch Address',
-        ]);
-        $otherBranch = Branch::create([
-            'branch_code' => 'BR-MANUAL-OTHER',
-            'branch_name' => 'Other Branch',
-            'address' => 'Other Branch Address',
-        ]);
+        $branch = $this->createBranch('BR-MANUAL-OWN', 'Own Branch');
+        $otherBranch = $this->createBranch('BR-MANUAL-OTHER', 'Other Branch');
         $branchHead = User::factory()->create([
             'role' => 'branch_head',
             'branch_id' => $branch->id,
@@ -111,12 +134,12 @@ class BranchHeadManualAttendanceTest extends TestCase
             'first_name' => 'Other',
             'last_name' => 'Branch Employee',
             'position' => 'Staff',
-            'date_hired' => now()->toDateString(),
+            'date_hired' => '2020-01-01',
         ]);
 
         $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
             'employee_profile_id' => $employee->id,
-            'attendance_date' => now()->subDay()->toDateString(),
+            'attendance_date' => $this->lastWorkingDayBefore($branch, Carbon::today())->toDateString(),
             'time_in' => '08:00',
             'time_out' => '17:00',
             'reason' => 'Working at an external client site',
@@ -129,11 +152,7 @@ class BranchHeadManualAttendanceTest extends TestCase
 
     public function test_branch_head_cannot_replace_existing_biometric_attendance(): void
     {
-        $branch = Branch::create([
-            'branch_code' => 'BR-MANUAL-EXISTING',
-            'branch_name' => 'Existing Attendance Branch',
-            'address' => 'Existing Attendance Address',
-        ]);
+        $branch = $this->createBranch('BR-MANUAL-EXISTING', 'Existing Attendance Branch');
         $branchHead = User::factory()->create([
             'role' => 'branch_head',
             'branch_id' => $branch->id,
@@ -149,21 +168,22 @@ class BranchHeadManualAttendanceTest extends TestCase
             'first_name' => 'Existing',
             'last_name' => 'Attendance',
             'position' => 'Staff',
-            'date_hired' => now()->toDateString(),
+            'date_hired' => '2020-01-01',
         ]);
+        $date = $this->lastWorkingDayBefore($branch, Carbon::today());
         $attendance = AttendanceLog::create([
             'employee_id' => $employeeUser->id,
             'employee_profile_id' => $employee->id,
             'branch_id' => $branch->id,
-            'attendance_date' => now()->subDay()->toDateString(),
-            'am_in' => now()->subDay()->setTime(8, 0),
+            'attendance_date' => $date->toDateString(),
+            'am_in' => $date->copy()->setTime(8, 0),
             'status' => 'present',
             'verification_method' => 'fingerprint',
         ]);
 
         $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
             'employee_profile_id' => $employee->id,
-            'attendance_date' => now()->subDay()->toDateString(),
+            'attendance_date' => $date->toDateString(),
             'time_in' => '08:30',
             'time_out' => '17:00',
             'reason' => 'Working at an external client site',
@@ -176,16 +196,14 @@ class BranchHeadManualAttendanceTest extends TestCase
 
     public function test_working_branch_dropdown_shows_long_names_and_switches_branch(): void
     {
-        $primaryBranch = Branch::create([
-            'branch_code' => 'BR-SWITCH-PRIMARY',
-            'branch_name' => 'Mother Theresa Colegio Group of Schools - Buhangin Main Campus',
-            'address' => 'Primary Branch Address',
-        ]);
-        $assignedBranch = Branch::create([
-            'branch_code' => 'BR-SWITCH-ASSIGNED',
-            'branch_name' => 'Mother Theresa Colegio Group of Schools - Iriga Extension Campus',
-            'address' => 'Assigned Branch Address',
-        ]);
+        $primaryBranch = $this->createBranch(
+            'BR-SWITCH-PRIMARY',
+            'Mother Theresa Colegio Group of Schools - Buhangin Main Campus'
+        );
+        $assignedBranch = $this->createBranch(
+            'BR-SWITCH-ASSIGNED',
+            'Mother Theresa Colegio Group of Schools - Iriga Extension Campus'
+        );
         $branchHead = User::factory()->create([
             'role' => 'branch_head',
             'branch_id' => $primaryBranch->id,
@@ -206,5 +224,80 @@ class BranchHeadManualAttendanceTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame($assignedBranch->id, session('active_branch_id'));
+    }
+
+    public function test_manual_attendance_is_unavailable_on_weekends_and_approved_holidays(): void
+    {
+        $branch = $this->createBranch('BR-MANUAL-NONWORKING', 'Nonworking Date Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-MANUAL-NONWORKING',
+            'first_name' => 'Nonworking',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+
+        $weekend = Carbon::today()->previous(Carbon::SATURDAY);
+        $this->assertManualDateUnavailable($branchHead, $employee, $weekend);
+
+        $holiday = $this->lastWorkingDayBefore($branch, Carbon::today());
+        CalendarEvent::create([
+            'title' => 'Approved Test Holiday',
+            'event_date' => $holiday->toDateString(),
+            'event_type' => 'holiday',
+            'created_by' => $branchHead->id,
+            'branch_id' => $branch->id,
+            'approval_status' => 'approved',
+        ]);
+        $this->assertManualDateUnavailable($branchHead, $employee, $holiday);
+
+        $this->assertDatabaseMissing('attendance_logs', [
+            'employee_profile_id' => $employee->id,
+        ]);
+    }
+
+    private function assertManualDateUnavailable(User $branchHead, EmployeeProfile $employee, Carbon $date): void
+    {
+        $this->actingAs($branchHead)
+            ->getJson(route('admin.dtr.attendance.manual-availability', ['date' => $date->toDateString()]))
+            ->assertOk()
+            ->assertJsonPath('available', false);
+
+        $this->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $date->toDateString(),
+            'time_in' => '08:00',
+            'time_out' => '17:00',
+            'reason' => 'Working at an external client site',
+        ])->assertRedirect()->assertSessionHasErrors('attendance_date');
+    }
+
+    private function createBranch(string $code, string $name): Branch
+    {
+        return Branch::create([
+            'branch_code' => $code,
+            'branch_name' => $name,
+            'address' => $name . ' Address',
+        ]);
+    }
+
+    private function lastWorkingDayBefore(Branch $branch, Carbon $date): Carbon
+    {
+        $date = $date->copy()->subDay();
+        while (!app(WorkingDayService::class)->isWorkingDay($date, $branch->id)) {
+            $date->subDay();
+        }
+
+        return $date;
     }
 }

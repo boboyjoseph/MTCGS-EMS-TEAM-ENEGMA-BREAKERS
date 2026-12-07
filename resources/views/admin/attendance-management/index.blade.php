@@ -89,7 +89,8 @@
                     </div>
                     <div class="col-md-2">
                         <label for="attendance_date" class="form-label">Date</label>
-                        <input id="attendance_date" type="date" name="attendance_date" class="form-control" value="{{ old('attendance_date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" required>
+                        <input id="attendance_date" type="date" name="attendance_date" class="form-control" value="{{ old('attendance_date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-availability-url="{{ route('admin.dtr.attendance.manual-availability') }}" required>
+                        <small id="attendance-date-availability" class="d-block mt-1 text-muted" aria-live="polite">Checking calendar...</small>
                         @error('attendance_date') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-2">
@@ -342,6 +343,61 @@
                 searchInput.reportValidity();
             }
         });
+    })();
+
+    (() => {
+        const dateInput = document.getElementById('attendance_date');
+        const availabilityMessage = document.getElementById('attendance-date-availability');
+        const timeInputs = [document.getElementById('time_in'), document.getElementById('time_out')];
+
+        if (!dateInput || !availabilityMessage || timeInputs.some((input) => !input)) return;
+
+        let latestRequest = 0;
+        const checkAvailability = async () => {
+            const requestId = ++latestRequest;
+            const date = dateInput.value;
+            dateInput.dataset.workingDay = 'false';
+            dateInput.setCustomValidity('');
+            timeInputs.forEach((input) => { input.disabled = true; });
+            availabilityMessage.textContent = 'Checking calendar...';
+            availabilityMessage.className = 'd-block mt-1 text-muted';
+
+            if (!date) return;
+
+            try {
+                const url = new URL(dateInput.dataset.availabilityUrl, window.location.origin);
+                url.searchParams.set('date', date);
+                const response = await fetch(url, {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                const result = await response.json();
+                if (requestId !== latestRequest) return;
+
+                if (!response.ok) throw new Error(result.message || 'Unable to verify this date.');
+
+                dateInput.dataset.workingDay = result.available ? 'true' : 'false';
+                timeInputs.forEach((input) => { input.disabled = !result.available; });
+                availabilityMessage.textContent = result.message;
+                availabilityMessage.className = result.available
+                    ? 'd-block mt-1 text-success'
+                    : 'd-block mt-1 text-danger';
+                if (!result.available) dateInput.setCustomValidity(result.message);
+            } catch {
+                if (requestId !== latestRequest) return;
+                availabilityMessage.textContent = 'Could not verify the date. Please try again.';
+                availabilityMessage.className = 'd-block mt-1 text-danger';
+            }
+        };
+
+        dateInput.addEventListener('change', checkAvailability);
+        dateInput.form?.addEventListener('submit', (event) => {
+            if (dateInput.dataset.workingDay !== 'true') {
+                event.preventDefault();
+                dateInput.reportValidity();
+            }
+        });
+        checkAvailability();
     })();
 </script>
 @endpush

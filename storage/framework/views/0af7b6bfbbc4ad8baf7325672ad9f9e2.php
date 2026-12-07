@@ -463,9 +463,17 @@
                                             $attendanceStatus = $day['log'] ? $day['log']->getDtrStatus() : null;
                                             $isNoRecordYet = false;
                                             $dayStatus = $day['status'] ?? null;
-                                            $isAbsent = $dayStatus === 'absent'
+                                            $isPendingManual = $day['log']
+                                                && $day['log']->verification_method === 'branch_head_manual'
+                                                && $day['log']->override_status === 'pending_system_admin';
+                                            $sourceLabel = match ($day['log']?->verification_method) {
+                                                'fingerprint' => 'Fingerprint biometric',
+                                                'branch_head_manual' => 'Manual by BH',
+                                                default => null,
+                                            };
+                                            $isAbsent = !$isPendingManual && ($dayStatus === 'absent'
                                                 || ($dayStatus === null && !$isWeekend && !$isHoliday && !$isSuspension && !$day['log'] && !$isLeave && !$isLWOP);
-                                            $isPending = ($day['status'] ?? null) === 'pending';
+                                            $isPending = ($day['status'] ?? null) === 'pending' || $isPendingManual;
                                             $isUpcoming = ($day['status'] ?? null) === 'upcoming';
                                             $isLate = $attendanceStatus && str_contains($attendanceStatus, 'Late');
                                             $isEarlyOutStatus = $attendanceStatus && str_contains($attendanceStatus, 'Early Out');
@@ -493,6 +501,9 @@
                                             <td class="text-center <?php echo e($isLateTimeIn && !$isLeave && !$isLWOP ? 'dtr-late' : ''); ?>">
                                                 <?php if($canRequestCorrection): ?>
                                                     <input type="time" name="corrected_time_in" form="<?php echo e($correctionFormId); ?>" class="form-control form-control-sm dtr-inline-time" aria-label="Requested time-in" value="<?php echo e($day['log']->corrected_time_in?->format('H:i') ?? $day['log']->am_in?->format('H:i')); ?>">
+                                                <?php elseif($isPendingManual): ?>
+                                                    <?php echo e($day['log']->corrected_time_in?->format('h:i A') ?? '--'); ?>
+
                                                 <?php else: ?>
                                                     <?php echo e(!$isLeave && !$isLWOP ? ($day['am_in'] ?? '') : '--'); ?>
 
@@ -501,6 +512,9 @@
                                             <td class="text-center <?php echo e($isEarlyOut && !$isLeave && !$isLWOP ? 'dtr-late' : ''); ?>">
                                                 <?php if($canRequestCorrection): ?>
                                                     <input type="time" name="corrected_time_out" form="<?php echo e($correctionFormId); ?>" class="form-control form-control-sm dtr-inline-time" aria-label="Requested time-out" value="<?php echo e($day['log']->corrected_time_out?->format('H:i') ?? $day['log']->pm_out?->format('H:i')); ?>">
+                                                <?php elseif($isPendingManual): ?>
+                                                    <?php echo e($day['log']->corrected_time_out?->format('h:i A') ?? '--'); ?>
+
                                                 <?php else: ?>
                                                     <?php echo e(!$isLeave && !$isLWOP ? ($day['pm_out'] ?? '') : '--'); ?>
 
@@ -539,6 +553,8 @@
                                                     Holiday
                                                 <?php elseif($isHalfDay): ?>
                                                     Half Day
+                                                <?php elseif($isPendingManual): ?>
+                                                    Pending HR Approval
                                                 <?php elseif($isAbsent): ?>
                                                     Absent
                                                 <?php elseif($isLate): ?>
@@ -552,7 +568,10 @@
                                                 <?php else: ?>
                                                     Present
                                                 <?php endif; ?>
-                                                <?php if(!$isLeave && !$isLWOP && $day['log'] && in_array($day['log']->override_status, ['pending_branch', 'pending_system_admin'], true)): ?>
+                                                <?php if($sourceLabel): ?>
+                                                    <small class="d-block mt-1"><span class="badge bg-light text-dark border"><?php echo e($sourceLabel); ?></span></small>
+                                                <?php endif; ?>
+                                                <?php if(!$isPendingManual && !$isLeave && !$isLWOP && $day['log'] && in_array($day['log']->override_status, ['pending_branch', 'pending_system_admin'], true)): ?>
                                                     <small class="d-block text-muted mt-1">Adjustment pending approval</small>
                                                 <?php elseif(!$isLeave && !$isLWOP && $day['log'] && $day['log']->override_status === 'approved'): ?>
                                                     <small class="d-block text-success mt-1">Adjusted to Present</small>

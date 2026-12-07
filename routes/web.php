@@ -394,6 +394,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.dtr.')->group(function (
     Route::post('/dtr/{dtr}/reject', [App\Http\Controllers\Admin\DTRManagementController::class, 'reject'])->name('reject');
     Route::post('/attendance/{attendance}/approve-adjustment', [App\Http\Controllers\Admin\DTRManagementController::class, 'approveAttendanceAdjustment'])->name('attendance.approve-adjustment');
     Route::post('/attendance/{attendance}/reject-adjustment', [App\Http\Controllers\Admin\DTRManagementController::class, 'rejectAttendanceAdjustment'])->name('attendance.reject-adjustment');
+    Route::get('/attendance/manual-entry/availability', [App\Http\Controllers\Admin\DTRManagementController::class, 'manualAttendanceDateAvailability'])->name('attendance.manual-availability');
     Route::post('/attendance/manual-entry', [App\Http\Controllers\Admin\DTRManagementController::class, 'submitManualAttendance'])->name('attendance.submit-manual');
     Route::get('/employee/{employee}/dtrs', [App\Http\Controllers\Admin\DTRManagementController::class, 'employeeDTRs'])->name('employee-dtrs');
 });
