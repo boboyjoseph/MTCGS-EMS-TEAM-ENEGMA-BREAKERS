@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Branch;
+use App\Models\AttendanceLog;
 use App\Models\DTR;
 use App\Models\EmployeeProfile;
 use App\Models\User;
@@ -64,5 +65,64 @@ class DTRHiringDateVisibilityTest extends TestCase
             ->assertOk()
             ->assertSeeText('Not Employed')
             ->assertSee('dtr-pre-hire-row', false);
+    }
+
+    public function test_hr_approval_creates_the_matching_dtr_period_if_missing(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-APPROVED-DTR',
+            'branch_name' => 'Approved Attendance DTR Branch',
+            'address' => 'Approved Attendance DTR Address',
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-APPROVED-DTR',
+            'first_name' => 'Approved',
+            'last_name' => 'Attendance',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $attendance = AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => '2026-10-06',
+            'status' => 'absent',
+            'verification_method' => 'branch_head_manual',
+            'override_status' => 'pending_system_admin',
+            'corrected_time_in' => '2026-10-06 08:00:00',
+            'corrected_time_out' => '2026-10-06 17:00:00',
+            'override_reason' => 'Approved off-site work',
+        ]);
+
+        $this->assertDatabaseMissing('dtrs', [
+            'employee_profile_id' => $employee->id,
+            'period_start' => '2026-10-01',
+            'period_end' => '2026-10-15',
+        ]);
+
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect();
+
+        $dtr = DTR::where('employee_profile_id', $employee->id)
+            ->whereDate('period_start', '2026-10-01')
+            ->whereDate('period_end', '2026-10-15')
+            ->firstOrFail();
+        $this->assertSame(1, $dtr->getDaysPresent());
+
+        $employeeDtrList = $this->actingAs($employeeUser)
+            ->get(route('employee.dtr.index'))
+            ->assertOk();
+        $this->assertTrue($employeeDtrList->viewData('dtrs')->contains('id', $dtr->id));
     }
 }

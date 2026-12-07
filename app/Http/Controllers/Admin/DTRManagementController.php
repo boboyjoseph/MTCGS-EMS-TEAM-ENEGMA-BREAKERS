@@ -1027,13 +1027,10 @@ class DTRManagementController
             $updates['pm_out'] = $attendance->corrected_time_out;
         }
         $attendance->update($updates);
-        $dtr = DTR::where('employee_profile_id', $attendance->employee_profile_id)
-            ->whereDate('period_start', '<=', $attendance->attendance_date)
-            ->whereDate('period_end', '>=', $attendance->attendance_date)
-            ->first();
-        if ($dtr) {
-            $dtr->calculateTotals()->save();
-        }
+        DTR::generateForCurrentPeriod(
+            $attendance->employee_profile_id,
+            $attendance->attendance_date
+        );
         $attendance->employeeProfile?->user?->notify(new SystemNotification(
             'Attendance adjustment approved',
             'Your attendance adjustment was approved. Corrected times are now included in your attendance record.',
