@@ -63,7 +63,7 @@
         color: #4b4454;
     }
 
-    .leave-requests-table .badge {
+    .leave-requests-table .leave-status-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -73,6 +73,22 @@
         white-space: normal;
         line-height: 1.25;
         text-align: center;
+    }
+
+    .leave-days-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2rem;
+        height: 2rem;
+        padding: 0 0.45rem;
+        border: 1px solid #e4deed;
+        border-radius: 999px;
+        background: #faf9fc;
+        color: #493e59;
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
     }
 
     .leave-actions {
@@ -158,13 +174,13 @@
     <div class="table-responsive">
         <table class="table table-hover leave-requests-table mb-0">
             <colgroup>
-                <col style="width: 19%">
+                <col style="width: 18%">
                 <col style="width: 10%">
                 <col style="width: 21%">
-                <col style="width: 6%">
-                <col style="width: 16%">
+                <col style="width: 7%">
+                <col style="width: 17%">
                 <col style="width: 13%">
-                <col style="width: 15%">
+                <col style="width: 14%">
             </colgroup>
             <thead class="table-light">
                 <tr>
@@ -193,25 +209,25 @@
                                 <span><?php echo e($leave->end_date->format('M d, Y')); ?></span>
                             </span>
                         </td>
-                        <td class="text-center"><span class="badge bg-light text-dark border"><?php echo e($leave->total_days); ?></span></td>
+                        <td class="text-center"><span class="leave-days-count"><?php echo e($leave->total_days); ?></span></td>
                         <td><div class="leave-reason" title="<?php echo e($leave->reason); ?>"><?php echo e($leave->reason); ?></div></td>
                         <td class="text-center">
                             <?php if($leave->status == 'approved'): ?>
                                 <?php if($leave->is_absent): ?>
-                                    <span class="badge bg-danger">Approved - Absent</span>
+                                    <span class="badge bg-danger leave-status-badge">Approved - Absent</span>
                                 <?php else: ?>
-                                    <span class="badge bg-success">Approved</span>
+                                    <span class="badge bg-success leave-status-badge">Approved</span>
                                 <?php endif; ?>
                             <?php elseif($leave->status == 'pending_system_admin'): ?>
-                                <span class="badge bg-info text-dark">Pending System Administrator Approval</span>
+                                <span class="badge bg-info text-dark leave-status-badge">Pending System Administrator Approval</span>
                             <?php elseif($leave->status == 'pending'): ?>
                                 <?php if(optional($leave->employeeProfile)->user?->admin_type === 'branch_admin'): ?>
-                                    <span class="badge bg-warning text-dark">Pending System Administrator Approval</span>
+                                    <span class="badge bg-warning text-dark leave-status-badge">Pending System Administrator Approval</span>
                                 <?php else: ?>
-                                    <span class="badge bg-warning text-dark">Pending Branch Head Approval</span>
+                                    <span class="badge bg-warning text-dark leave-status-badge">Pending Branch Head Approval</span>
                                 <?php endif; ?>
                             <?php else: ?>
-                                <span class="badge bg-danger">Rejected</span>
+                                <span class="badge bg-danger leave-status-badge">Rejected</span>
                             <?php endif; ?>
                         </td>
                         <td class="text-center">

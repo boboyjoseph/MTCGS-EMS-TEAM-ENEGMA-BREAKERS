@@ -65,7 +65,7 @@
         color: #4b4454;
     }
 
-    .leave-requests-table .badge {
+    .leave-requests-table .leave-status-badge {
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -75,6 +75,22 @@
         white-space: normal;
         line-height: 1.25;
         text-align: center;
+    }
+
+    .leave-days-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2rem;
+        height: 2rem;
+        padding: 0 0.45rem;
+        border: 1px solid #e4deed;
+        border-radius: 999px;
+        background: #faf9fc;
+        color: #493e59;
+        font-size: 0.82rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
     }
 
     .leave-actions {
@@ -160,13 +176,13 @@
     <div class="table-responsive">
         <table class="table table-hover leave-requests-table mb-0">
             <colgroup>
-                <col style="width: 19%">
+                <col style="width: 18%">
                 <col style="width: 10%">
                 <col style="width: 21%">
-                <col style="width: 6%">
-                <col style="width: 16%">
+                <col style="width: 7%">
+                <col style="width: 17%">
                 <col style="width: 13%">
-                <col style="width: 15%">
+                <col style="width: 14%">
             </colgroup>
             <thead class="table-light">
                 <tr>
@@ -195,25 +211,25 @@
                                 <span>{{ $leave->end_date->format('M d, Y') }}</span>
                             </span>
                         </td>
-                        <td class="text-center"><span class="badge bg-light text-dark border">{{ $leave->total_days }}</span></td>
+                        <td class="text-center"><span class="leave-days-count">{{ $leave->total_days }}</span></td>
                         <td><div class="leave-reason" title="{{ $leave->reason }}">{{ $leave->reason }}</div></td>
                         <td class="text-center">
                             @if($leave->status == 'approved')
                                 @if($leave->is_absent)
-                                    <span class="badge bg-danger">Approved - Absent</span>
+                                    <span class="badge bg-danger leave-status-badge">Approved - Absent</span>
                                 @else
-                                    <span class="badge bg-success">Approved</span>
+                                    <span class="badge bg-success leave-status-badge">Approved</span>
                                 @endif
                             @elseif($leave->status == 'pending_system_admin')
-                                <span class="badge bg-info text-dark">Pending System Administrator Approval</span>
+                                <span class="badge bg-info text-dark leave-status-badge">Pending System Administrator Approval</span>
                             @elseif($leave->status == 'pending')
                                 @if(optional($leave->employeeProfile)->user?->admin_type === 'branch_admin')
-                                    <span class="badge bg-warning text-dark">Pending System Administrator Approval</span>
+                                    <span class="badge bg-warning text-dark leave-status-badge">Pending System Administrator Approval</span>
                                 @else
-                                    <span class="badge bg-warning text-dark">Pending Branch Head Approval</span>
+                                    <span class="badge bg-warning text-dark leave-status-badge">Pending Branch Head Approval</span>
                                 @endif
                             @else
-                                <span class="badge bg-danger">Rejected</span>
+                                <span class="badge bg-danger leave-status-badge">Rejected</span>
                             @endif
                         </td>
                         <td class="text-center">
