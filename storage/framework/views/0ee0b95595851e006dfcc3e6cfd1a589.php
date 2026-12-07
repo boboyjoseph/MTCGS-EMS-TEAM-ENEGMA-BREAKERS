@@ -460,6 +460,7 @@
                                             $isWeekend = $day['is_weekend'];
                                             $isHoliday = ($day['status'] ?? null) === 'holiday' || ($day['is_holiday'] ?? false);
                                             $isSuspension = ($day['status'] ?? null) === 'suspension' || ($day['is_suspension'] ?? false);
+                                            $isNotEmployed = ($day['status'] ?? null) === 'not_employed' || ($day['is_pre_hire'] ?? false);
                                             $attendanceStatus = $day['log'] ? $day['log']->getDtrStatus() : null;
                                             $isNoRecordYet = false;
                                             $dayStatus = $day['status'] ?? null;
@@ -472,7 +473,7 @@
                                                 'finance_officer_manual' => 'Manual by FO',
                                                 default => null,
                                             };
-                                            $isAbsent = !$isPendingManual && ($dayStatus === 'absent'
+                                            $isAbsent = !$isNotEmployed && !$isPendingManual && ($dayStatus === 'absent'
                                                 || ($dayStatus === null && !$isWeekend && !$isHoliday && !$isSuspension && !$day['log'] && !$isLeave && !$isLWOP));
                                             $isPending = ($day['status'] ?? null) === 'pending' || $isPendingManual;
                                             $isUpcoming = ($day['status'] ?? null) === 'upcoming';
@@ -480,15 +481,15 @@
                                             $isEarlyOutStatus = $attendanceStatus && str_contains($attendanceStatus, 'Early Out');
                                             $isHalfDay = $attendanceStatus === 'Half Day';
                                             $isLateTimeIn = !$isSuspension && ($isLate || (int) ($day['late_minutes'] ?? 0) > 0);
-                                            $rowClass = $isSuspension ? 'dtr-status-suspension' : ($isLWOP ? 'dtr-absent' : ($isLeave ? 'dtr-leave' : ($isHoliday && !$day['log'] ? 'dtr-status-holiday' : ($isAbsent ? 'dtr-absent' : ($isHalfDay ? 'dtr-status-half-day' : ($isLate || $isEarlyOutStatus ? 'dtr-late' : ''))))));
-                                            $displayStatus = $isSuspension ? 'Suspension' : ($isLWOP ? 'LWOP' : ($isLeave ? 'Leave Paid' : ($isHoliday && !$day['log'] ? 'Holiday' : ($isAbsent ? 'Absent' : ($attendanceStatus ?: ($isWeekend ? 'WKD' : ($isUpcoming ? 'Upcoming' : ($isPending ? 'Pending' : ($isNoRecordYet ? '' : 'Present')))))))));
+                                            $rowClass = $isNotEmployed ? 'dtr-pre-hire' : ($isSuspension ? 'dtr-status-suspension' : ($isLWOP ? 'dtr-absent' : ($isLeave ? 'dtr-leave' : ($isHoliday && !$day['log'] ? 'dtr-status-holiday' : ($isAbsent ? 'dtr-absent' : ($isHalfDay ? 'dtr-status-half-day' : ($isLate || $isEarlyOutStatus ? 'dtr-late' : '')))))));
+                                            $displayStatus = $isNotEmployed ? 'Not Employed' : ($isSuspension ? 'Suspension' : ($isLWOP ? 'LWOP' : ($isLeave ? 'Leave Paid' : ($isHoliday && !$day['log'] ? 'Holiday' : ($isAbsent ? 'Absent' : ($attendanceStatus ?: ($isWeekend ? 'WKD' : ($isUpcoming ? 'Upcoming' : ($isPending ? 'Pending' : ($isNoRecordYet ? '' : 'Present'))))))))));
                                             $isEarlyOut = !$isSuspension && !empty($day['pm_out']) && $day['pm_out'] !== '--' && strtotime($day['pm_out']) < strtotime('17:00');
                                             $legacyApprovedWithoutCorrection = $day['log']
                                                 && $day['log']->override_status === 'approved'
                                                 && !$day['log']->corrected_time_in
                                                 && $day['log']->am_in
                                                 && $day['log']->am_in->format('H:i:s') > '07:00:00';
-                                            $canRequestCorrection = !$isSuspension && $day['log']
+                                            $canRequestCorrection = !$isNotEmployed && !$isSuspension && $day['log']
                                                 && !$isLeave && !$isLWOP
                                                 && (in_array($attendanceStatus, ['Late', 'Late / Early Out', 'Early Out', 'Half Day'], true) || $legacyApprovedWithoutCorrection)
                                                 && (!in_array($day['log']->override_status, ['pending_branch', 'pending_system_admin', 'approved'], true) || $legacyApprovedWithoutCorrection);
@@ -524,6 +525,8 @@
                                             <td class="text-center" style="
                                                 <?php if($isLWOP): ?>
                                                     background-color: #ff0000; color: #B4E1EB; font-weight: 700;
+                                                <?php elseif($isNotEmployed): ?>
+                                                    background-color: #e5e7eb; color: #6b7280; font-weight: 600;
                                                 <?php elseif($isLeave): ?>
                                                     background-color: #92EEFF; color: #111; font-weight: 700;
                                                 <?php elseif($isHoliday && !$day['log']): ?>
@@ -544,7 +547,9 @@
                                                     background-color: #005F02; color: #ffffff; font-weight: 700;
                                                 <?php endif; ?>
                                             ">
-                                                <?php if($isLWOP): ?>
+                                                <?php if($isNotEmployed): ?>
+                                                    Not Employed
+                                                <?php elseif($isLWOP): ?>
                                                     LWOP
                                                 <?php elseif($isLeave): ?>
                                                     Leave Paid

@@ -190,12 +190,17 @@
                                     });
                                     $workingDayService = app(\App\Services\WorkingDayService::class);
                                     $branchId = $dtr->employeeProfile?->branch_id;
+                                    $dateHired = $dtr->employeeProfile?->date_hired?->copy()->startOfDay();
                                 ?>
 
                                 <?php while($current <= $endDate): ?>
                                     <?php
                                         $dateStr = $current->format('Y-m-d');
                                         $log = $logsByDate->get($dateStr);
+                                        $isNotEmployed = $dateHired && $current->lt($dateHired);
+                                        if ($isNotEmployed) {
+                                            $log = null;
+                                        }
                                         $isWeekend = in_array($current->dayOfWeek, [0, 6]);
                                         $isWorkingDay = $workingDayService->isWorkingDay($current, $branchId);
                                         $approvedLeave = $isWorkingDay ? $approvedLeaves->first(function ($leave) use ($current) {
@@ -213,9 +218,9 @@
                                             $isSuspension = $workingDayService->isSuspension($current, $branchId);
                                             $isHoliday = !$isSuspension && $workingDayService->isHoliday($current, $branchId);
                                         }
-                                        $isPending = $isPendingManual || (!$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast());
+                                        $isPending = !$isNotEmployed && ($isPendingManual || (!$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast()));
                                         $isUpcoming = false;
-                                        $isAbsent = !$isPendingManual && !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
+                                        $isAbsent = !$isNotEmployed && !$isPendingManual && !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
                                         $attendanceStatus = $hasAnyAttendanceTime ? $log->getDtrStatus() : null;
                                         $isLateTimeIn = $attendanceStatus && str_contains($attendanceStatus, 'Late');
                                         $isEarlyOut = $attendanceStatus && str_contains($attendanceStatus, 'Early Out');
@@ -224,6 +229,7 @@
                                             $hours = $log->am_in->diffInMinutes($log->pm_out) / 60;
                                         }
                                         $statusLabel = match (true) {
+                                            $isNotEmployed => 'Not Employed',
                                             $isWeekend => 'Weekend',
                                             $isLWOP => 'Leave Without Pay',
                                             $isApprovedLeave => 'Paid Leave',
@@ -235,7 +241,7 @@
                                             $isPending => 'Pending',
                                             default => $attendanceStatus ?: 'Present',
                                         };
-                                        $statusClass = $isWeekend ? 'bg-secondary' : (
+                                        $statusClass = $isNotEmployed ? 'bg-light text-muted' : ($isWeekend ? 'bg-secondary' : (
                                             $isLWOP ? 'bg-danger' : (
                                                 $isApprovedLeave ? 'bg-info' : (
                                                     $isSuspension ? 'bg-danger' : (
@@ -247,7 +253,7 @@
                                                     )
                                                 )
                                             )
-                                        );
+                                            ));
                                         $sourceLabel = match ($log?->verification_method) {
                                             'fingerprint' => 'Fingerprint biometric',
                                             'branch_head_manual' => 'Manual by BH',
@@ -257,7 +263,7 @@
                                         $displayTimeIn = $isPendingReview && $log->corrected_time_in ? $log->corrected_time_in : $log?->am_in;
                                         $displayTimeOut = $isPendingReview && $log->corrected_time_out ? $log->corrected_time_out : $log?->pm_out;
                                     ?>
-                                    <tr class="<?php echo e($isWeekend ? 'table-light' : ''); ?>">
+                                    <tr class="<?php echo e($isNotEmployed || $isWeekend ? 'table-light' : ''); ?> dtr-pre-hire-row">
                                         <td><?php echo e($current->format('M d (l)')); ?></td>
                                         <td class="text-center <?php echo e($isLateTimeIn && !$isApprovedLeave ? 'text-danger fw-bold' : ''); ?>">
                                             <?php if(!$isApprovedLeave && $displayTimeIn): ?>
@@ -287,7 +293,7 @@
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-center">
-                                            <?php if($sourceLabel): ?>
+                                            <?php if(!$isNotEmployed && $sourceLabel): ?>
                                                 <span class="badge bg-light text-dark border"><?php echo e($sourceLabel); ?></span>
                                             <?php else: ?>
                                                 --
@@ -297,7 +303,7 @@
                                             <span class="badge <?php echo e($statusClass); ?>" style="min-width: 88px; max-width: 100%; white-space: normal; overflow-wrap: anywhere;"><?php echo e($statusLabel); ?></span>
                                         </td>
                                         <td>
-                                            <?php if(!$isApprovedLeave && $isPendingReview): ?>
+                                            <?php if(!$isNotEmployed && !$isApprovedLeave && $isPendingReview): ?>
                                                 <div class="dtr-review-panel">
                                                     <div class="small fw-semibold"><?php echo e(ucfirst(str_replace('_', ' ', $log->override_status))); ?></div>
                                                     <?php if($log->override_reason): ?>

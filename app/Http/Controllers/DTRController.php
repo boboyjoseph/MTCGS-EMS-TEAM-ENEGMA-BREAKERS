@@ -631,10 +631,33 @@ class DTRController extends Controller
         $approvedLeaves = $approvedLeaves ?: collect();
         $workingDayService = app(\App\Services\WorkingDayService::class);
         $branchId = $employeeProfile?->branch_id;
+        $dateHired = $employeeProfile?->date_hired?->copy()->startOfDay();
 
         while ($current <= $end) {
             $dateStr = $current->format('Y-m-d');
             $log = $logsByDate->get($dateStr);
+            if ($dateHired && $current->lt($dateHired)) {
+                $days[] = [
+                    'date' => $current->copy(),
+                    'day_name' => $current->format('l'),
+                    'day_number' => $current->day,
+                    'is_weekend' => in_array($current->dayOfWeek, [0, 6]),
+                    'is_holiday' => false,
+                    'is_suspension' => false,
+                    'is_pre_hire' => true,
+                    'status' => 'not_employed',
+                    'log' => null,
+                    'am_in' => '--',
+                    'am_out' => '--',
+                    'pm_in' => '--',
+                    'pm_out' => '--',
+                    'late_minutes' => 0,
+                    'overtime' => 0,
+                ];
+                $current->addDay();
+                continue;
+            }
+
             $isSuspension = $workingDayService->isSuspension($current, $branchId);
             $isHoliday = $workingDayService->isHoliday($current, $branchId);
             $isWorkingDay = $workingDayService->isWorkingDay($current, $branchId);
