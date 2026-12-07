@@ -63,6 +63,42 @@ class DTRController extends Controller
             ->first();
     }
 
+    private function generateMissingHistoricalDTRs(EmployeeProfile $employeeProfile): void
+    {
+        $attendanceDates = AttendanceLog::forEmployeeProfile(
+            $employeeProfile->id,
+            $employeeProfile->user_id,
+            $employeeProfile->branch_id
+        )
+            ->whereDate('attendance_date', '<', Carbon::today()->toDateString())
+            ->where(function ($query) {
+                $query->whereNotNull('am_in')
+                    ->orWhereNotNull('am_out')
+                    ->orWhereNotNull('pm_in')
+                    ->orWhereNotNull('pm_out');
+            })
+            ->orderBy('attendance_date')
+            ->pluck('attendance_date');
+
+        $periods = [];
+        foreach ($attendanceDates as $attendanceDate) {
+            [$periodStart, $periodEnd] = DTR::cutoffPeriodFor(Carbon::parse($attendanceDate));
+            $periodKey = $periodStart->toDateString();
+            $periods[$periodKey] = [$periodStart, $periodEnd, $attendanceDate];
+        }
+
+        foreach ($periods as [$periodStart, $periodEnd, $attendanceDate]) {
+            $dtrExists = DTR::where('employee_profile_id', $employeeProfile->id)
+                ->whereDate('period_start', $periodStart->toDateString())
+                ->whereDate('period_end', $periodEnd->toDateString())
+                ->exists();
+
+            if (!$dtrExists) {
+                DTR::generateForCurrentPeriod($employeeProfile->id, $attendanceDate);
+            }
+        }
+    }
+
     /**
      * Show DTR list for the authenticated employee
      */
@@ -75,6 +111,7 @@ class DTRController extends Controller
             return redirect('/dashboard')->with('error', 'Employee profile not found');
         }
 
+        $this->generateMissingHistoricalDTRs($employeeProfile);
         DTR::generateForCurrentPeriod($employeeProfile->id);
 
         // Get all DTRs for this employee, sorted by period_start descending
