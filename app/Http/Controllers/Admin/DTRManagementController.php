@@ -589,7 +589,7 @@ class DTRManagementController
         $user = Auth::user();
         $employees = collect();
 
-        if (!$user->isAdmin()) {
+        if (!$user->isAdmin() && $user->role !== 'finance_officer') {
             return redirect('/dashboard')->with('error', 'Unauthorized access');
         }
 
@@ -612,6 +612,21 @@ class DTRManagementController
 
             $pendingBranchCount = $pendingAdjustments->total();
             $pendingSystemAdminCount = 0;
+        } elseif ($user->role === 'finance_officer') {
+            $context = $this->manualAttendanceContext($user);
+            $employee = $context['employee'];
+            $employees = collect([$employee]);
+
+            $pendingAdjustments = AttendanceLog::query()
+                ->with('employeeProfile.branch')
+                ->where('employee_profile_id', $employee->id)
+                ->where('override_status', 'pending_system_admin')
+                ->orderByDesc('attendance_date')
+                ->orderByDesc('id')
+                ->paginate(20);
+
+            $pendingBranchCount = 0;
+            $pendingSystemAdminCount = $pendingAdjustments->total();
         } elseif ($user->isSuperAdmin()) {
             $pendingAdjustments = AttendanceLog::query()
                 ->with('employeeProfile.branch')
@@ -637,10 +652,8 @@ class DTRManagementController
     public function submitManualAttendance(Request $request)
     {
         $user = Auth::user();
-        abort_unless($user->isBranchAdmin(), 403);
-
-        $branchId = $user->getEffectiveBranchId();
-        abort_unless($branchId, 422, 'Branch is not assigned.');
+        $context = $this->manualAttendanceContext($user);
+        $branchId = $context['branch_id'];
 
         $validated = $request->validate([
             'employee_profile_id' => 'required|integer|exists:employee_profiles,id',
@@ -650,10 +663,15 @@ class DTRManagementController
             'reason' => 'required|string|min:5|max:1000',
         ]);
 
-        $employee = EmployeeProfile::query()
-            ->whereKey($validated['employee_profile_id'])
-            ->where('branch_id', $branchId)
-            ->firstOrFail();
+        if ($context['employee']) {
+            abort_unless((int) $validated['employee_profile_id'] === $context['employee']->id, 403);
+            $employee = $context['employee'];
+        } else {
+            $employee = EmployeeProfile::query()
+                ->whereKey($validated['employee_profile_id'])
+                ->where('branch_id', $branchId)
+                ->firstOrFail();
+        }
 
         $attendanceDate = Carbon::parse($validated['attendance_date'])->toDateString();
         if (!app(WorkingDayService::class)->isWorkingDay($attendanceDate, $branchId)) {
@@ -682,7 +700,7 @@ class DTRManagementController
             'branch_id' => $branchId,
             'attendance_date' => $attendanceDate,
             'status' => 'absent',
-            'verification_method' => 'branch_head_manual',
+            'verification_method' => $context['verification_method'],
             'override_status' => 'pending_system_admin',
             'override_reason' => $validated['reason'],
             'corrected_time_in' => Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone')),
@@ -706,10 +724,8 @@ class DTRManagementController
     public function manualAttendanceDateAvailability(Request $request)
     {
         $user = $request->user();
-        abort_unless($user->isBranchAdmin(), 403);
-
-        $branchId = $user->getEffectiveBranchId();
-        abort_unless($branchId, 422, 'Branch is not assigned.');
+        $context = $this->manualAttendanceContext($user);
+        $branchId = $context['branch_id'];
 
         $validated = $request->validate([
             'date' => 'required|date|before_or_equal:today',
@@ -722,6 +738,40 @@ class DTRManagementController
                 ? 'Working day. You can enter time-in and time-out.'
                 : 'Time-in/out is unavailable on weekends, holidays, and suspensions.',
         ]);
+    }
+
+    private function manualAttendanceContext(User $user): array
+    {
+        if ($user->role === 'finance_officer') {
+            $financeProfile = $user->getFinanceProfile();
+            $employee = $financeProfile?->employeeProfile
+                ?? EmployeeProfile::where('user_id', $user->id)->first();
+            abort_unless($employee, 422, 'Your Finance Profile must be linked to an Employee Profile before submitting attendance.');
+
+            $branchId = $employee->branch_id ?? $financeProfile?->branch_id;
+            abort_unless($branchId, 422, 'Your employee profile must be assigned to a branch.');
+            abort_unless(
+                !$financeProfile?->branch_id || (int) $financeProfile->branch_id === (int) $branchId,
+                403,
+                'Your Finance Profile and Employee Profile must belong to the same branch.'
+            );
+
+            return [
+                'branch_id' => (int) $branchId,
+                'employee' => $employee,
+                'verification_method' => 'finance_officer_manual',
+            ];
+        }
+
+        abort_unless($user->isBranchAdmin(), 403);
+        $branchId = $user->getEffectiveBranchId();
+        abort_unless($branchId, 422, 'Branch is not assigned.');
+
+        return [
+            'branch_id' => (int) $branchId,
+            'employee' => null,
+            'verification_method' => 'branch_head_manual',
+        ];
     }
 
     /**

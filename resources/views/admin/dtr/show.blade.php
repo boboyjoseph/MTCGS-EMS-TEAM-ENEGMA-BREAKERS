@@ -2,6 +2,20 @@
 
 @section('title', 'Review DTR')
 
+@push('styles')
+<style>
+    .dtr-review-table { min-width: 980px; }
+    .dtr-review-table .dtr-review-cell { min-width: 285px; }
+    .dtr-review-panel {
+        padding: 0.75rem;
+        border: 1px solid #e4deed;
+        border-radius: 6px;
+        background: #faf9fc;
+    }
+    .dtr-review-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
+</style>
+@endpush
+
 @section('content')
 <div class="container-fluid py-4">
     <!-- Page Header -->
@@ -157,14 +171,16 @@
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-sm">
+                        <table class="table table-hover align-middle table-sm dtr-review-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Date</th>
-                                    <th class="text-center">Time-In</th>
-                                    <th class="text-center">Time-Out</th>
-                                    <th class="text-center">Hours</th>
+                                    <th class="text-nowrap">Date</th>
+                                    <th class="text-center text-nowrap">Time In</th>
+                                    <th class="text-center text-nowrap">Time Out</th>
+                                    <th class="text-center text-nowrap">Hours</th>
+                                    <th class="text-center text-nowrap">Source</th>
                                     <th class="text-center">Status</th>
+                                    <th class="dtr-review-cell">Review / Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -191,15 +207,17 @@
                                         $isLWOP = $isApprovedLeave && (bool) $approvedLeave->is_absent;
                                         $isNoRecordYet = false;
                                         $hasAnyAttendanceTime = (bool) ($log && ($log->am_in || $log->am_out || $log->pm_in || $log->pm_out));
+                                        $isPendingReview = $log && in_array($log->override_status, ['pending_branch', 'pending_system_admin'], true);
+                                        $isPendingManual = $isPendingReview && in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true);
                                         $isSuspension = false;
                                         $isHoliday = false;
                                         if (!$isWeekend && !$isApprovedLeave && !$hasAnyAttendanceTime) {
                                             $isSuspension = $workingDayService->isSuspension($current, $branchId);
                                             $isHoliday = !$isSuspension && $workingDayService->isHoliday($current, $branchId);
                                         }
-                                        $isPending = !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast();
+                                        $isPending = $isPendingManual || (!$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast());
                                         $isUpcoming = false;
-                                        $isAbsent = !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
+                                        $isAbsent = !$isPendingManual && !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
                                         $attendanceStatus = $hasAnyAttendanceTime ? $log->getDtrStatus() : null;
                                         $isLateTimeIn = $attendanceStatus && str_contains($attendanceStatus, 'Late');
                                         $isEarlyOut = $attendanceStatus && str_contains($attendanceStatus, 'Early Out');
@@ -207,19 +225,18 @@
                                         if ($log && $log->am_in && $log->pm_out) {
                                             $hours = $log->am_in->diffInMinutes($log->pm_out) / 60;
                                         }
-                                        $statusLetter = $isWeekend ? 'WKD' : (
-                                            $isLWOP ? 'LWOP' : (
-                                                $isApprovedLeave ? 'L' : (
-                                                    $isSuspension ? 'S' : (
-                                                        $isHoliday ? 'H' : (
-                                                            $isAbsent ? 'A' : ($isUpcoming ? 'Upcoming' : ($isPending ? 'Pending' : (
-                                                                $isNoRecordYet ? '' : ($isPending ? 'Pending' : ($attendanceStatus ?: 'P'))
-                                                            )))
-                                                        )
-                                                    )
-                                                )
-                                            )
-                                        );
+                                        $statusLabel = match (true) {
+                                            $isWeekend => 'Weekend',
+                                            $isLWOP => 'Leave Without Pay',
+                                            $isApprovedLeave => 'Paid Leave',
+                                            $isSuspension => 'Suspension',
+                                            $isHoliday => 'Holiday',
+                                            $isPendingManual => 'Pending HR Approval',
+                                            $isAbsent => 'Absent',
+                                            $isUpcoming => 'Upcoming',
+                                            $isPending => 'Pending',
+                                            default => $attendanceStatus ?: 'Present',
+                                        };
                                         $statusClass = $isWeekend ? 'bg-secondary' : (
                                             $isLWOP ? 'bg-danger' : (
                                                 $isApprovedLeave ? 'bg-info' : (
@@ -233,51 +250,87 @@
                                                 )
                                             )
                                         );
+                                        $sourceLabel = match ($log?->verification_method) {
+                                            'fingerprint' => 'Fingerprint biometric',
+                                            'branch_head_manual' => 'Manual by BH',
+                                            'finance_officer_manual' => 'Manual by FO',
+                                            default => $log?->verification_method ? ucwords(str_replace('_', ' ', $log->verification_method)) : null,
+                                        };
+                                        $displayTimeIn = $isPendingReview && $log->corrected_time_in ? $log->corrected_time_in : $log?->am_in;
+                                        $displayTimeOut = $isPendingReview && $log->corrected_time_out ? $log->corrected_time_out : $log?->pm_out;
                                     @endphp
                                     <tr class="{{ $isWeekend ? 'table-light' : '' }}">
                                         <td>{{ $current->format('M d (l)') }}</td>
-                                        <td class="text-center {{ $isLateTimeIn && !$isApprovedLeave ? 'text-danger fw-bold' : '' }}">{{ !$isApprovedLeave && $log && $log->am_in ? $log->am_in->format('h:i A') : '--' }}</td>
-                                        <td class="text-center {{ $isEarlyOut && !$isApprovedLeave ? 'text-danger fw-bold' : '' }}">{{ !$isApprovedLeave && $log && $log->pm_out ? $log->pm_out->format('h:i A') : '--' }}</td>
+                                        <td class="text-center {{ $isLateTimeIn && !$isApprovedLeave ? 'text-danger fw-bold' : '' }}">
+                                            @if (!$isApprovedLeave && $displayTimeIn)
+                                                <span class="fw-semibold">{{ $displayTimeIn->format('h:i A') }}</span>
+                                                @if ($isPendingReview && $log->corrected_time_in)
+                                                    <small class="d-block text-warning-emphasis">Proposed</small>
+                                                @endif
+                                            @else
+                                                --
+                                            @endif
+                                        </td>
+                                        <td class="text-center {{ $isEarlyOut && !$isApprovedLeave ? 'text-danger fw-bold' : '' }}">
+                                            @if (!$isApprovedLeave && $displayTimeOut)
+                                                <span class="fw-semibold">{{ $displayTimeOut->format('h:i A') }}</span>
+                                                @if ($isPendingReview && $log->corrected_time_out)
+                                                    <small class="d-block text-warning-emphasis">Proposed</small>
+                                                @endif
+                                            @else
+                                                --
+                                            @endif
+                                        </td>
                                         <td class="text-center">
-                                            @if ($log && !$isWeekend && !$isApprovedLeave)
+                                            @if ($log && !$isWeekend && !$isApprovedLeave && !$isPendingManual)
                                                 {{ number_format($hours, 1) }} hrs
                                             @else
                                                 --
                                             @endif
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge {{ $statusClass }}" style="min-width: 76px; max-width: 100%; border-radius: 0.4rem; display: inline-block; white-space: normal; overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 800; padding: 0.45rem 0.55rem; line-height: 1.15;">
-                                                @if ($statusLetter !== '')
-                                                    {{ $statusLetter }}
-                                                @endif
-                                            </span>
-                                            @if (!$isApprovedLeave && $log && in_array($log->override_status, ['pending_branch', 'pending_system_admin'], true))
-                                                <div class="mt-2">
-                                                    <small class="d-block text-muted">{{ ucfirst(str_replace('_', ' ', $log->override_status)) }}</small>
-                                                    <small class="d-block">AM in: {{ $log->am_in?->format('h:i A') ?? '--' }} -> {{ $log->corrected_time_in?->format('h:i A') ?? '--' }}</small>
-                                                    <small class="d-block">PM in: {{ $log->pm_in?->format('h:i A') ?? '--' }} -> {{ $log->corrected_pm_in?->format('h:i A') ?? '--' }}</small>
-                                                    <small class="d-block">Time out: {{ $log->pm_out?->format('h:i A') ?? '--' }} -> {{ $log->corrected_time_out?->format('h:i A') ?? '--' }}</small>
-                                                    <small class="d-block mb-1">{{ $log->override_reason }}</small>
+                                            @if ($sourceLabel)
+                                                <span class="badge bg-light text-dark border">{{ $sourceLabel }}</span>
+                                            @else
+                                                --
+                                            @endif
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge {{ $statusClass }}" style="min-width: 88px; max-width: 100%; white-space: normal; overflow-wrap: anywhere;">{{ $statusLabel }}</span>
+                                        </td>
+                                        <td>
+                                            @if (!$isApprovedLeave && $isPendingReview)
+                                                <div class="dtr-review-panel">
+                                                    <div class="small fw-semibold">{{ ucfirst(str_replace('_', ' ', $log->override_status)) }}</div>
+                                                    @if ($log->override_reason)
+                                                        <div class="small text-muted mt-1">{{ $log->override_reason }}</div>
+                                                    @endif
                                                     @if (Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch')
-                                                        <form method="POST" action="{{ route('admin.dtr.attendance.approve-adjustment', $log->id) }}" class="d-inline">
-                                                            @csrf
-                                                            <button class="btn btn-sm btn-success" type="submit">Approve</button>
-                                                        </form>
-                                                        <form method="POST" action="{{ route('admin.dtr.attendance.reject-adjustment', $log->id) }}" class="d-inline">
-                                                            @csrf
-                                                            <button class="btn btn-sm btn-danger" type="submit">Reject</button>
-                                                        </form>
+                                                        <div class="dtr-review-actions">
+                                                            <form method="POST" action="{{ route('admin.dtr.attendance.approve-adjustment', $log->id) }}">
+                                                                @csrf
+                                                                <button class="btn btn-sm btn-success" type="submit">Approve</button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('admin.dtr.attendance.reject-adjustment', $log->id) }}">
+                                                                @csrf
+                                                                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                                                            </form>
+                                                        </div>
                                                     @elseif (Auth::user()->isSuperAdmin() && $log->override_status === 'pending_system_admin')
-                                                        <form method="POST" action="{{ route('admin.dtr.attendance.approve-adjustment', $log->id) }}" class="d-inline">
-                                                            @csrf
-                                                            <button class="btn btn-sm btn-success" type="submit">Final Approve</button>
-                                                        </form>
-                                                        <form method="POST" action="{{ route('admin.dtr.attendance.reject-adjustment', $log->id) }}" class="d-inline">
-                                                            @csrf
-                                                            <button class="btn btn-sm btn-danger" type="submit">Reject</button>
-                                                        </form>
+                                                        <div class="dtr-review-actions">
+                                                            <form method="POST" action="{{ route('admin.dtr.attendance.approve-adjustment', $log->id) }}">
+                                                                @csrf
+                                                                <button class="btn btn-sm btn-success" type="submit">Final Approve</button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('admin.dtr.attendance.reject-adjustment', $log->id) }}">
+                                                                @csrf
+                                                                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                                                            </form>
+                                                        </div>
                                                     @endif
                                                 </div>
+                                            @else
+                                                --
                                             @endif
                                         </td>
                                     </tr>

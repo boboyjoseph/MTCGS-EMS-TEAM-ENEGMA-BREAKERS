@@ -49,7 +49,7 @@
                     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
                         <div>
                             <h2 class="mb-1 text-white">Attendance Management</h2>
-                            <p class="module-hero-subtitle mb-0">Review attendance corrections and BH-submitted time records.</p>
+                            <p class="module-hero-subtitle mb-0">Review attendance corrections and approved off-site time submissions.</p>
                         </div>
                         <div class="text-end mt-2 mt-md-0">
                             <span class="badge bg-white text-primary py-2 px-3">Updated {{ now()->format('M d, Y') }}</span>
@@ -60,7 +60,7 @@
         </div>
     </div>
 
-    @if (Auth::user()->isBranchAdmin())
+    @if (Auth::user()->isBranchAdmin() || Auth::user()->role === 'finance_officer')
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-transparent py-3">
                 <h5 class="mb-0">Submit Off-Site Attendance</h5>
@@ -70,12 +70,14 @@
                     @csrf
                     <div class="col-md-4">
                         @php
-                            $selectedEmployee = $employees->firstWhere('id', (int) old('employee_profile_id'));
+                            $isFinanceOfficer = Auth::user()->role === 'finance_officer';
+                            $selectedEmployeeId = old('employee_profile_id', $isFinanceOfficer ? $employees->first()?->id : '');
+                            $selectedEmployee = $employees->firstWhere('id', (int) $selectedEmployeeId);
                         @endphp
-                        <label for="employee-search" class="form-label">Employee</label>
+                        <label for="employee-search" class="form-label">{{ $isFinanceOfficer ? 'Your Employee Profile' : 'Employee' }}</label>
                         <div class="employee-picker">
-                            <input id="employee-search" type="search" class="form-control" placeholder="Search name or employee number" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="{{ $selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : '' }}" required>
-                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="{{ old('employee_profile_id') }}">
+                            <input id="employee-search" type="search" class="form-control" placeholder="{{ $isFinanceOfficer ? 'Your linked employee profile' : 'Search name or employee number' }}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="{{ $selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : '' }}" required>
+                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="{{ $selectedEmployeeId }}">
                             <div id="employee-picker-options" class="employee-picker-options" role="listbox" aria-label="Employees" hidden>
                             @foreach ($employees as $employee)
                                 <button type="button" class="employee-picker-option" role="option" aria-selected="false" data-employee-id="{{ $employee->id }}" data-search="{{ strtolower($employee->last_name . ' ' . $employee->first_name . ' ' . $employee->employee_number) }}">
@@ -85,6 +87,9 @@
                                 <div class="employee-picker-empty text-muted small px-2 py-2" hidden>No matching employees.</div>
                             </div>
                         </div>
+                        @if ($isFinanceOfficer)
+                            <small class="form-text text-muted">Only your own attendance can be submitted from this account.</small>
+                        @endif
                         @error('employee_profile_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-2">

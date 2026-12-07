@@ -857,15 +857,18 @@
                             <i class="fas fa-clock"></i> My DTR
                         </a>
                     <?php endif; ?>
-                    <?php if(Auth::user()->admin_type === 'super_admin' || Auth::user()->admin_type === 'branch_admin' || Auth::user()->role === 'branch_head'): ?>
+                    <?php if(Auth::user()->admin_type === 'super_admin' || Auth::user()->admin_type === 'branch_admin' || Auth::user()->role === 'branch_head' || Auth::user()->role === 'finance_officer'): ?>
                         <a class="nav-link <?php echo e(request()->routeIs('admin.attendance-management.*') ? 'active' : ''); ?>" href="<?php echo e(route('admin.attendance-management.index')); ?>">
                             <i class="fas fa-user-clock"></i> Attendance Management
                             <?php
                                 $pendingAttendanceAdjustments = Auth::user()->isSuperAdmin()
                                     ? \App\Models\AttendanceLog::whereIn('override_status', ['pending_branch', 'pending_system_admin'])->count()
-                                    : \App\Models\AttendanceLog::where('override_status', 'pending_branch')
-                                        ->whereHas('employeeProfile', fn($query) => $query->where('branch_id', Auth::user()->getEffectiveBranchId()))
-                                        ->count();
+                                    : (Auth::user()->role === 'finance_officer'
+                                        ? \App\Models\AttendanceLog::where('employee_profile_id', Auth::user()->getFinanceProfile()?->employee_profile_id)
+                                            ->where('override_status', 'pending_system_admin')->count()
+                                        : \App\Models\AttendanceLog::where('override_status', 'pending_branch')
+                                            ->whereHas('employeeProfile', fn($query) => $query->where('branch_id', Auth::user()->getEffectiveBranchId()))
+                                            ->count());
                             ?>
                             <?php if($pendingAttendanceAdjustments > 0): ?>
                                 <span class="badge bg-warning ms-auto"><?php echo e($pendingAttendanceAdjustments); ?></span>

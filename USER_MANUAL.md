@@ -226,6 +226,8 @@ Adjustment changes should be reviewed carefully because they affect payroll calc
 
 For employees working off-site without access to a fingerprint scanner, the Branch Head can submit their date, time-in, time-out, and reason from **Attendance Management**. The entry stays pending and does not become approved attendance until HR reviews it. Branch Heads can submit only for employees in their assigned branch, and existing biometric punches cannot be replaced by a manual entry.
 
+A Finance Officer working off-site can submit time-in and time-out from the same page using only their own linked employee profile. The submission remains pending until HR approval and appears in the employee's DTR as **Manual by FO**.
+
 ## 15. Manage Biometric Devices
 
 1. Open **Biometric Setup** or **Device Management**.

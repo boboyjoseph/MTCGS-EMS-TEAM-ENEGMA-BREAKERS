@@ -1,5 +1,19 @@
 <?php $__env->startSection('title', 'Review DTR'); ?>
 
+<?php $__env->startPush('styles'); ?>
+<style>
+    .dtr-review-table { min-width: 980px; }
+    .dtr-review-table .dtr-review-cell { min-width: 285px; }
+    .dtr-review-panel {
+        padding: 0.75rem;
+        border: 1px solid #e4deed;
+        border-radius: 6px;
+        background: #faf9fc;
+    }
+    .dtr-review-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.65rem; }
+</style>
+<?php $__env->stopPush(); ?>
+
 <?php $__env->startSection('content'); ?>
 <div class="container-fluid py-4">
     <!-- Page Header -->
@@ -155,14 +169,16 @@
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
-                        <table class="table table-sm">
+                        <table class="table table-hover align-middle table-sm dtr-review-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Date</th>
-                                    <th class="text-center">Time-In</th>
-                                    <th class="text-center">Time-Out</th>
-                                    <th class="text-center">Hours</th>
+                                    <th class="text-nowrap">Date</th>
+                                    <th class="text-center text-nowrap">Time In</th>
+                                    <th class="text-center text-nowrap">Time Out</th>
+                                    <th class="text-center text-nowrap">Hours</th>
+                                    <th class="text-center text-nowrap">Source</th>
                                     <th class="text-center">Status</th>
+                                    <th class="dtr-review-cell">Review / Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -189,15 +205,17 @@
                                         $isLWOP = $isApprovedLeave && (bool) $approvedLeave->is_absent;
                                         $isNoRecordYet = false;
                                         $hasAnyAttendanceTime = (bool) ($log && ($log->am_in || $log->am_out || $log->pm_in || $log->pm_out));
+                                        $isPendingReview = $log && in_array($log->override_status, ['pending_branch', 'pending_system_admin'], true);
+                                        $isPendingManual = $isPendingReview && in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true);
                                         $isSuspension = false;
                                         $isHoliday = false;
                                         if (!$isWeekend && !$isApprovedLeave && !$hasAnyAttendanceTime) {
                                             $isSuspension = $workingDayService->isSuspension($current, $branchId);
                                             $isHoliday = !$isSuspension && $workingDayService->isHoliday($current, $branchId);
                                         }
-                                        $isPending = !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast();
+                                        $isPending = $isPendingManual || (!$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && (!$log || !$hasAnyAttendanceTime) && !$current->isPast());
                                         $isUpcoming = false;
-                                        $isAbsent = !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
+                                        $isAbsent = !$isPendingManual && !$isWeekend && !$isApprovedLeave && !$isSuspension && !$isHoliday && $current->isPast() && (!$log || !$hasAnyAttendanceTime || in_array(strtolower((string) $log->status), ['absent', 'a'], true));
                                         $attendanceStatus = $hasAnyAttendanceTime ? $log->getDtrStatus() : null;
                                         $isLateTimeIn = $attendanceStatus && str_contains($attendanceStatus, 'Late');
                                         $isEarlyOut = $attendanceStatus && str_contains($attendanceStatus, 'Early Out');
@@ -205,19 +223,18 @@
                                         if ($log && $log->am_in && $log->pm_out) {
                                             $hours = $log->am_in->diffInMinutes($log->pm_out) / 60;
                                         }
-                                        $statusLetter = $isWeekend ? 'WKD' : (
-                                            $isLWOP ? 'LWOP' : (
-                                                $isApprovedLeave ? 'L' : (
-                                                    $isSuspension ? 'S' : (
-                                                        $isHoliday ? 'H' : (
-                                                            $isAbsent ? 'A' : ($isUpcoming ? 'Upcoming' : ($isPending ? 'Pending' : (
-                                                                $isNoRecordYet ? '' : ($isPending ? 'Pending' : ($attendanceStatus ?: 'P'))
-                                                            )))
-                                                        )
-                                                    )
-                                                )
-                                            )
-                                        );
+                                        $statusLabel = match (true) {
+                                            $isWeekend => 'Weekend',
+                                            $isLWOP => 'Leave Without Pay',
+                                            $isApprovedLeave => 'Paid Leave',
+                                            $isSuspension => 'Suspension',
+                                            $isHoliday => 'Holiday',
+                                            $isPendingManual => 'Pending HR Approval',
+                                            $isAbsent => 'Absent',
+                                            $isUpcoming => 'Upcoming',
+                                            $isPending => 'Pending',
+                                            default => $attendanceStatus ?: 'Present',
+                                        };
                                         $statusClass = $isWeekend ? 'bg-secondary' : (
                                             $isLWOP ? 'bg-danger' : (
                                                 $isApprovedLeave ? 'bg-info' : (
@@ -231,52 +248,87 @@
                                                 )
                                             )
                                         );
+                                        $sourceLabel = match ($log?->verification_method) {
+                                            'fingerprint' => 'Fingerprint biometric',
+                                            'branch_head_manual' => 'Manual by BH',
+                                            'finance_officer_manual' => 'Manual by FO',
+                                            default => $log?->verification_method ? ucwords(str_replace('_', ' ', $log->verification_method)) : null,
+                                        };
+                                        $displayTimeIn = $isPendingReview && $log->corrected_time_in ? $log->corrected_time_in : $log?->am_in;
+                                        $displayTimeOut = $isPendingReview && $log->corrected_time_out ? $log->corrected_time_out : $log?->pm_out;
                                     ?>
                                     <tr class="<?php echo e($isWeekend ? 'table-light' : ''); ?>">
                                         <td><?php echo e($current->format('M d (l)')); ?></td>
-                                        <td class="text-center <?php echo e($isLateTimeIn && !$isApprovedLeave ? 'text-danger fw-bold' : ''); ?>"><?php echo e(!$isApprovedLeave && $log && $log->am_in ? $log->am_in->format('h:i A') : '--'); ?></td>
-                                        <td class="text-center <?php echo e($isEarlyOut && !$isApprovedLeave ? 'text-danger fw-bold' : ''); ?>"><?php echo e(!$isApprovedLeave && $log && $log->pm_out ? $log->pm_out->format('h:i A') : '--'); ?></td>
+                                        <td class="text-center <?php echo e($isLateTimeIn && !$isApprovedLeave ? 'text-danger fw-bold' : ''); ?>">
+                                            <?php if(!$isApprovedLeave && $displayTimeIn): ?>
+                                                <span class="fw-semibold"><?php echo e($displayTimeIn->format('h:i A')); ?></span>
+                                                <?php if($isPendingReview && $log->corrected_time_in): ?>
+                                                    <small class="d-block text-warning-emphasis">Proposed</small>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                --
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-center <?php echo e($isEarlyOut && !$isApprovedLeave ? 'text-danger fw-bold' : ''); ?>">
+                                            <?php if(!$isApprovedLeave && $displayTimeOut): ?>
+                                                <span class="fw-semibold"><?php echo e($displayTimeOut->format('h:i A')); ?></span>
+                                                <?php if($isPendingReview && $log->corrected_time_out): ?>
+                                                    <small class="d-block text-warning-emphasis">Proposed</small>
+                                                <?php endif; ?>
+                                            <?php else: ?>
+                                                --
+                                            <?php endif; ?>
+                                        </td>
                                         <td class="text-center">
-                                            <?php if($log && !$isWeekend && !$isApprovedLeave): ?>
+                                            <?php if($log && !$isWeekend && !$isApprovedLeave && !$isPendingManual): ?>
                                                 <?php echo e(number_format($hours, 1)); ?> hrs
                                             <?php else: ?>
                                                 --
                                             <?php endif; ?>
                                         </td>
                                         <td class="text-center">
-                                            <span class="badge <?php echo e($statusClass); ?>" style="min-width: 76px; max-width: 100%; border-radius: 0.4rem; display: inline-block; white-space: normal; overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 800; padding: 0.45rem 0.55rem; line-height: 1.15;">
-                                                <?php if($statusLetter !== ''): ?>
-                                                    <?php echo e($statusLetter); ?>
-
-                                                <?php endif; ?>
-                                            </span>
-                                            <?php if(!$isApprovedLeave && $log && in_array($log->override_status, ['pending_branch', 'pending_system_admin'], true)): ?>
-                                                <div class="mt-2">
-                                                    <small class="d-block text-muted"><?php echo e(ucfirst(str_replace('_', ' ', $log->override_status))); ?></small>
-                                                    <small class="d-block">AM in: <?php echo e($log->am_in?->format('h:i A') ?? '--'); ?> -> <?php echo e($log->corrected_time_in?->format('h:i A') ?? '--'); ?></small>
-                                                    <small class="d-block">PM in: <?php echo e($log->pm_in?->format('h:i A') ?? '--'); ?> -> <?php echo e($log->corrected_pm_in?->format('h:i A') ?? '--'); ?></small>
-                                                    <small class="d-block">Time out: <?php echo e($log->pm_out?->format('h:i A') ?? '--'); ?> -> <?php echo e($log->corrected_time_out?->format('h:i A') ?? '--'); ?></small>
-                                                    <small class="d-block mb-1"><?php echo e($log->override_reason); ?></small>
+                                            <?php if($sourceLabel): ?>
+                                                <span class="badge bg-light text-dark border"><?php echo e($sourceLabel); ?></span>
+                                            <?php else: ?>
+                                                --
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge <?php echo e($statusClass); ?>" style="min-width: 88px; max-width: 100%; white-space: normal; overflow-wrap: anywhere;"><?php echo e($statusLabel); ?></span>
+                                        </td>
+                                        <td>
+                                            <?php if(!$isApprovedLeave && $isPendingReview): ?>
+                                                <div class="dtr-review-panel">
+                                                    <div class="small fw-semibold"><?php echo e(ucfirst(str_replace('_', ' ', $log->override_status))); ?></div>
+                                                    <?php if($log->override_reason): ?>
+                                                        <div class="small text-muted mt-1"><?php echo e($log->override_reason); ?></div>
+                                                    <?php endif; ?>
                                                     <?php if(Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch'): ?>
-                                                        <form method="POST" action="<?php echo e(route('admin.dtr.attendance.approve-adjustment', $log->id)); ?>" class="d-inline">
-                                                            <?php echo csrf_field(); ?>
-                                                            <button class="btn btn-sm btn-success" type="submit">Approve</button>
-                                                        </form>
-                                                        <form method="POST" action="<?php echo e(route('admin.dtr.attendance.reject-adjustment', $log->id)); ?>" class="d-inline">
-                                                            <?php echo csrf_field(); ?>
-                                                            <button class="btn btn-sm btn-danger" type="submit">Reject</button>
-                                                        </form>
+                                                        <div class="dtr-review-actions">
+                                                            <form method="POST" action="<?php echo e(route('admin.dtr.attendance.approve-adjustment', $log->id)); ?>">
+                                                                <?php echo csrf_field(); ?>
+                                                                <button class="btn btn-sm btn-success" type="submit">Approve</button>
+                                                            </form>
+                                                            <form method="POST" action="<?php echo e(route('admin.dtr.attendance.reject-adjustment', $log->id)); ?>">
+                                                                <?php echo csrf_field(); ?>
+                                                                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                                                            </form>
+                                                        </div>
                                                     <?php elseif(Auth::user()->isSuperAdmin() && $log->override_status === 'pending_system_admin'): ?>
-                                                        <form method="POST" action="<?php echo e(route('admin.dtr.attendance.approve-adjustment', $log->id)); ?>" class="d-inline">
-                                                            <?php echo csrf_field(); ?>
-                                                            <button class="btn btn-sm btn-success" type="submit">Final Approve</button>
-                                                        </form>
-                                                        <form method="POST" action="<?php echo e(route('admin.dtr.attendance.reject-adjustment', $log->id)); ?>" class="d-inline">
-                                                            <?php echo csrf_field(); ?>
-                                                            <button class="btn btn-sm btn-danger" type="submit">Reject</button>
-                                                        </form>
+                                                        <div class="dtr-review-actions">
+                                                            <form method="POST" action="<?php echo e(route('admin.dtr.attendance.approve-adjustment', $log->id)); ?>">
+                                                                <?php echo csrf_field(); ?>
+                                                                <button class="btn btn-sm btn-success" type="submit">Final Approve</button>
+                                                            </form>
+                                                            <form method="POST" action="<?php echo e(route('admin.dtr.attendance.reject-adjustment', $log->id)); ?>">
+                                                                <?php echo csrf_field(); ?>
+                                                                <button class="btn btn-sm btn-outline-danger" type="submit">Reject</button>
+                                                            </form>
+                                                        </div>
                                                     <?php endif; ?>
                                                 </div>
+                                            <?php else: ?>
+                                                --
                                             <?php endif; ?>
                                         </td>
                                     </tr>

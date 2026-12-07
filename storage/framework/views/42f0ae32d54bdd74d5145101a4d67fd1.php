@@ -47,7 +47,7 @@
                     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
                         <div>
                             <h2 class="mb-1 text-white">Attendance Management</h2>
-                            <p class="module-hero-subtitle mb-0">Review attendance corrections and BH-submitted time records.</p>
+                            <p class="module-hero-subtitle mb-0">Review attendance corrections and approved off-site time submissions.</p>
                         </div>
                         <div class="text-end mt-2 mt-md-0">
                             <span class="badge bg-white text-primary py-2 px-3">Updated <?php echo e(now()->format('M d, Y')); ?></span>
@@ -58,7 +58,7 @@
         </div>
     </div>
 
-    <?php if(Auth::user()->isBranchAdmin()): ?>
+    <?php if(Auth::user()->isBranchAdmin() || Auth::user()->role === 'finance_officer'): ?>
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-header bg-transparent py-3">
                 <h5 class="mb-0">Submit Off-Site Attendance</h5>
@@ -68,12 +68,14 @@
                     <?php echo csrf_field(); ?>
                     <div class="col-md-4">
                         <?php
-                            $selectedEmployee = $employees->firstWhere('id', (int) old('employee_profile_id'));
+                            $isFinanceOfficer = Auth::user()->role === 'finance_officer';
+                            $selectedEmployeeId = old('employee_profile_id', $isFinanceOfficer ? $employees->first()?->id : '');
+                            $selectedEmployee = $employees->firstWhere('id', (int) $selectedEmployeeId);
                         ?>
-                        <label for="employee-search" class="form-label">Employee</label>
+                        <label for="employee-search" class="form-label"><?php echo e($isFinanceOfficer ? 'Your Employee Profile' : 'Employee'); ?></label>
                         <div class="employee-picker">
-                            <input id="employee-search" type="search" class="form-control" placeholder="Search name or employee number" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="<?php echo e($selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : ''); ?>" required>
-                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="<?php echo e(old('employee_profile_id')); ?>">
+                            <input id="employee-search" type="search" class="form-control" placeholder="<?php echo e($isFinanceOfficer ? 'Your linked employee profile' : 'Search name or employee number'); ?>" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="employee-picker-options" value="<?php echo e($selectedEmployee ? $selectedEmployee->last_name . ', ' . $selectedEmployee->first_name . ' (' . $selectedEmployee->employee_number . ')' : ''); ?>" required>
+                            <input id="employee_profile_id" type="hidden" name="employee_profile_id" value="<?php echo e($selectedEmployeeId); ?>">
                             <div id="employee-picker-options" class="employee-picker-options" role="listbox" aria-label="Employees" hidden>
                             <?php $__currentLoopData = $employees; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $employee): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                                 <button type="button" class="employee-picker-option" role="option" aria-selected="false" data-employee-id="<?php echo e($employee->id); ?>" data-search="<?php echo e(strtolower($employee->last_name . ' ' . $employee->first_name . ' ' . $employee->employee_number)); ?>">
@@ -83,6 +85,9 @@
                                 <div class="employee-picker-empty text-muted small px-2 py-2" hidden>No matching employees.</div>
                             </div>
                         </div>
+                        <?php if($isFinanceOfficer): ?>
+                            <small class="form-text text-muted">Only your own attendance can be submitted from this account.</small>
+                        <?php endif; ?>
                         <?php $__errorArgs = ['employee_profile_id'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :

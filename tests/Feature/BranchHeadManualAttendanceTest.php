@@ -7,6 +7,7 @@ use App\Models\Branch;
 use App\Models\CalendarEvent;
 use App\Models\DTR;
 use App\Models\EmployeeProfile;
+use App\Models\FinanceProfile;
 use App\Models\User;
 use App\Services\WorkingDayService;
 use Carbon\Carbon;
@@ -100,6 +101,16 @@ class BranchHeadManualAttendanceTest extends TestCase
             ->assertSee('Off Site Employee')
             ->assertSee('Final Approve');
 
+        $this->get(route('admin.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSeeText('Source')
+            ->assertSeeText('Review / Action')
+            ->assertSeeText('Manual by BH')
+            ->assertSeeText('Pending HR Approval')
+            ->assertSeeText('08:15 AM')
+            ->assertSeeText('Working at an external client site')
+            ->assertSeeText('Final Approve');
+
         $this->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
             ->assertRedirect();
 
@@ -113,6 +124,95 @@ class BranchHeadManualAttendanceTest extends TestCase
             ->assertOk()
             ->assertSee('Manual by BH')
             ->assertSee('Fingerprint biometric');
+    }
+
+    public function test_finance_officer_can_submit_only_own_off_site_attendance_for_hr_approval(): void
+    {
+        $branch = $this->createBranch('BR-FO-MANUAL', 'Finance Manual Branch');
+        $financeUser = User::factory()->create([
+            'role' => 'finance_officer',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $financeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-FO-MANUAL',
+            'first_name' => 'Finance',
+            'last_name' => 'Officer',
+            'position' => 'Finance Officer',
+            'date_hired' => '2020-01-01',
+        ]);
+        $financeProfile = FinanceProfile::create([
+            'user_id' => $financeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'FIN-FO-MANUAL',
+            'first_name' => 'Finance',
+            'last_name' => 'Officer',
+            'position' => 'Finance Officer',
+            'date_hired' => '2020-01-01',
+        ]);
+        $financeUser->update([
+            'profile_id' => $financeProfile->id,
+            'profile_type' => FinanceProfile::class,
+        ]);
+
+        $otherUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $otherEmployee = EmployeeProfile::create([
+            'user_id' => $otherUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-FO-OTHER',
+            'first_name' => 'Other',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $attendanceDate = $this->lastWorkingDayBefore($branch, Carbon::today());
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $attendanceDate->toDateString(),
+            'period_end' => $attendanceDate->toDateString(),
+            'status' => 'draft',
+        ]);
+
+        $this->actingAs($financeUser)
+            ->get(route('admin.attendance-management.index'))
+            ->assertOk()
+            ->assertSee('Your Employee Profile')
+            ->assertSee('Officer, Finance (EMP-FO-MANUAL)')
+            ->assertDontSee('Other Employee (EMP-FO-OTHER)');
+
+        $this->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $otherEmployee->id,
+            'attendance_date' => $attendanceDate->toDateString(),
+            'time_in' => '08:00',
+            'time_out' => '17:00',
+            'reason' => 'Working at an external client site',
+        ])->assertForbidden();
+
+        $this->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $attendanceDate->toDateString(),
+            'time_in' => '08:10',
+            'time_out' => '17:05',
+            'reason' => 'Finance work at an external branch',
+        ])->assertRedirect();
+
+        $attendance = AttendanceLog::where('employee_profile_id', $employee->id)
+            ->whereDate('attendance_date', $attendanceDate)
+            ->firstOrFail();
+        $this->assertSame('finance_officer_manual', $attendance->verification_method);
+        $this->assertSame('pending_system_admin', $attendance->override_status);
+
+        $this->actingAs($financeUser)
+            ->get(route('employee.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSee('Manual by FO')
+            ->assertSee('Pending HR Approval')
+            ->assertSee('08:10 AM');
     }
 
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void

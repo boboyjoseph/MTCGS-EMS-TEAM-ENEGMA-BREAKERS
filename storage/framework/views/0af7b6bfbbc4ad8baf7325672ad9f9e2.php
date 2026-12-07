@@ -464,15 +464,16 @@
                                             $isNoRecordYet = false;
                                             $dayStatus = $day['status'] ?? null;
                                             $isPendingManual = $day['log']
-                                                && $day['log']->verification_method === 'branch_head_manual'
+                                                && in_array($day['log']->verification_method, ['branch_head_manual', 'finance_officer_manual'], true)
                                                 && $day['log']->override_status === 'pending_system_admin';
                                             $sourceLabel = match ($day['log']?->verification_method) {
                                                 'fingerprint' => 'Fingerprint biometric',
                                                 'branch_head_manual' => 'Manual by BH',
+                                                'finance_officer_manual' => 'Manual by FO',
                                                 default => null,
                                             };
                                             $isAbsent = !$isPendingManual && ($dayStatus === 'absent'
-                                                || ($dayStatus === null && !$isWeekend && !$isHoliday && !$isSuspension && !$day['log'] && !$isLeave && !$isLWOP);
+                                                || ($dayStatus === null && !$isWeekend && !$isHoliday && !$isSuspension && !$day['log'] && !$isLeave && !$isLWOP));
                                             $isPending = ($day['status'] ?? null) === 'pending' || $isPendingManual;
                                             $isUpcoming = ($day['status'] ?? null) === 'upcoming';
                                             $isLate = $attendanceStatus && str_contains($attendanceStatus, 'Late');
