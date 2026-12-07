@@ -224,6 +224,8 @@ Approved and rejected records should match the Calendar and employee leave histo
 
 Adjustment changes should be reviewed carefully because they affect payroll calculations.
 
+For employees working off-site without access to a fingerprint scanner, the Branch Head can submit their date, time-in, time-out, and reason from **Attendance Management**. The entry stays pending and does not become approved attendance until HR reviews it. Branch Heads can submit only for employees in their assigned branch, and existing biometric punches cannot be replaced by a manual entry.
+
 ## 15. Manage Biometric Devices
 
 1. Open **Biometric Setup** or **Device Management**.

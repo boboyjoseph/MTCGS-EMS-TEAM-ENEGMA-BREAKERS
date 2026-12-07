@@ -16,7 +16,7 @@
                     <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
                         <div>
                             <h2 class="mb-1 text-white">Attendance Management</h2>
-                            <p class="module-hero-subtitle mb-0">Review and approve attendance adjustment requests submitted by employees.</p>
+                            <p class="module-hero-subtitle mb-0">Review attendance corrections and BH-submitted time records.</p>
                         </div>
                         <div class="text-end mt-2 mt-md-0">
                             <span class="badge bg-white text-primary py-2 px-3">Updated {{ now()->format('M d, Y') }}</span>
@@ -26,6 +26,55 @@
             </div>
         </div>
     </div>
+
+    @if (Auth::user()->isBranchAdmin())
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-transparent py-3">
+                <h5 class="mb-0">Submit Off-Site Attendance</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('admin.dtr.attendance.submit-manual') }}" class="row g-3">
+                    @csrf
+                    <div class="col-md-4">
+                        <label for="employee_profile_id" class="form-label">Employee</label>
+                        <select id="employee_profile_id" name="employee_profile_id" class="form-select" required>
+                            <option value="">Select employee</option>
+                            @foreach ($employees as $employee)
+                                <option value="{{ $employee->id }}" @selected(old('employee_profile_id') == $employee->id)>
+                                    {{ $employee->last_name }}, {{ $employee->first_name }} ({{ $employee->employee_number }})
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('employee_profile_id') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="attendance_date" class="form-label">Date</label>
+                        <input id="attendance_date" type="date" name="attendance_date" class="form-control" value="{{ old('attendance_date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" required>
+                        @error('attendance_date') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="time_in" class="form-label">Time In</label>
+                        <input id="time_in" type="time" name="time_in" class="form-control" value="{{ old('time_in') }}" required>
+                        @error('time_in') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-2">
+                        <label for="time_out" class="form-label">Time Out</label>
+                        <input id="time_out" type="time" name="time_out" class="form-control" value="{{ old('time_out') }}" required>
+                        @error('time_out') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-md-12">
+                        <label for="reason" class="form-label">Reason / Off-Site Work Details</label>
+                        <textarea id="reason" name="reason" class="form-control" rows="2" minlength="5" maxlength="1000" required>{{ old('reason') }}</textarea>
+                        @error('reason') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="col-12 d-flex align-items-center justify-content-between gap-3 flex-wrap">
+                        <small class="text-muted">The entry will not count as approved attendance until HR reviews it.</small>
+                        <button type="submit" class="btn btn-primary">Submit for HR Approval</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
     <div class="row g-3 mb-4">
         <div class="col-sm-6 col-xl-4">

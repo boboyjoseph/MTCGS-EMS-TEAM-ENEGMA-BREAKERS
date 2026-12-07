@@ -363,7 +363,7 @@
                 </div>
                 <div class="collapse" id="cash-charge-form-wrapper">
                     <div class="card-body">
-                        <form method="POST" action="{{ route('admin.cash-charges.store') }}" class="row g-3 align-items-end" enctype="multipart/form-data">
+                        <form id="cash-charge-form" method="POST" action="{{ route('admin.cash-charges.store') }}" class="row g-3 align-items-end" enctype="multipart/form-data">
                             @csrf
                             <div class="col-md-4">
                                 <label class="form-label">Employee</label>
@@ -397,7 +397,8 @@
                             <div class="col-md-6">
                                 <label for="cash-charge-evidence" class="form-label">Upload Evidence</label>
                                 <input id="cash-charge-evidence" type="file" name="evidence" class="form-control" accept="image/jpeg,image/png,image/webp">
-                                <small class="form-text text-muted">Image only, up to 5 MB.</small>
+                                <small class="form-text text-muted">Image only, up to 5 MB. Large images are automatically compressed before upload.</small>
+                                <small id="cash-charge-evidence-status" class="form-text" role="status" aria-live="polite"></small>
                             </div>
                             <div class="col-12">
                                 <button type="submit" class="btn btn-primary">Submit Charge Request</button>
@@ -580,3 +581,117 @@
     </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    (() => {
+        const form = document.getElementById('cash-charge-form');
+        const evidenceInput = document.getElementById('cash-charge-evidence');
+        const status = document.getElementById('cash-charge-evidence-status');
+        const maxUploadBytes = 750 * 1024;
+        let isPreparing = false;
+        let readyToSubmit = false;
+
+        if (!form || !evidenceInput || !status) {
+            return;
+        }
+
+        function compressEvidence(file) {
+            return createImageBitmap(file).then((image) => {
+                let scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+
+                const attempt = (index) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.width * scale));
+                    canvas.height = Math.max(1, Math.round(image.height * scale));
+
+                    const context = canvas.getContext('2d');
+                    if (!context) {
+                        image.close();
+                        throw new Error('Your browser could not prepare the evidence image. Please try another image.');
+                    }
+
+                    context.fillStyle = '#fff';
+                    context.fillRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                    return new Promise((resolve, reject) => {
+                        canvas.toBlob((blob) => {
+                            if (!blob) {
+                                image.close();
+                                reject(new Error('Your browser could not compress the evidence image. Please try another image.'));
+                                return;
+                            }
+
+                            if (blob.size <= maxUploadBytes) {
+                                image.close();
+                                resolve(new File(
+                                    [blob],
+                                    `${file.name.replace(/\.[^.]+$/, '')}.jpg`,
+                                    { type: 'image/jpeg', lastModified: Date.now() }
+                                ));
+                                return;
+                            }
+
+                            if (index >= 9) {
+                                image.close();
+                                reject(new Error('This image could not be reduced enough to upload. Please choose a smaller image.'));
+                                return;
+                            }
+
+                            scale *= 0.85;
+                            attempt(index + 1).then(resolve, reject);
+                        }, 'image/jpeg', Math.max(0.5, 0.82 - index * 0.05));
+                    });
+                };
+
+                return attempt(0);
+            });
+        }
+
+        form.addEventListener('submit', async (event) => {
+            if (readyToSubmit) {
+                readyToSubmit = false;
+                return;
+            }
+
+            if (!evidenceInput.files.length || isPreparing) {
+                return;
+            }
+
+            event.preventDefault();
+            isPreparing = true;
+            const submitButton = form.querySelector('button[type="submit"]');
+            if (submitButton) {
+                submitButton.disabled = true;
+            }
+            status.textContent = 'Preparing image...';
+            status.classList.remove('text-danger', 'text-success');
+
+            try {
+                const originalFile = evidenceInput.files[0];
+                if (originalFile.size > maxUploadBytes) {
+                    const compressedFile = await compressEvidence(originalFile);
+                    const transfer = new DataTransfer();
+                    transfer.items.add(compressedFile);
+                    evidenceInput.files = transfer.files;
+                    status.textContent = `Image compressed to ${(compressedFile.size / 1024).toFixed(0)} KB.`;
+                    status.classList.add('text-success');
+                }
+
+                isPreparing = false;
+                readyToSubmit = true;
+                form.requestSubmit();
+            } catch (error) {
+                readyToSubmit = false;
+                status.textContent = error.message || 'Unable to prepare the evidence image.';
+                status.classList.add('text-danger');
+                isPreparing = false;
+                if (submitButton) {
+                    submitButton.disabled = false;
+                }
+            }
+        });
+    })();
+</script>
+@endpush

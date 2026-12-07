@@ -8,6 +8,7 @@ use App\Models\AttendanceLog;
 use App\Models\LeaveRequest;
 use App\Models\User;
 use App\Notifications\SystemNotification;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -585,6 +586,7 @@ class DTRManagementController
     public function attendanceManagementIndex()
     {
         $user = Auth::user();
+        $employees = collect();
 
         if (!$user->isAdmin()) {
             return redirect('/dashboard')->with('error', 'Unauthorized access');
@@ -593,6 +595,11 @@ class DTRManagementController
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
             abort_unless($branchId, 422, 'Branch is not assigned.');
+            $employees = EmployeeProfile::query()
+                ->where('branch_id', $branchId)
+                ->orderBy('last_name')
+                ->orderBy('first_name')
+                ->get();
 
             $pendingAdjustments = AttendanceLog::query()
                 ->with('employeeProfile.branch')
@@ -621,8 +628,72 @@ class DTRManagementController
         return view('admin.attendance-management.index', compact(
             'pendingAdjustments',
             'pendingBranchCount',
-            'pendingSystemAdminCount'
+            'pendingSystemAdminCount',
+            'employees'
         ));
+    }
+
+    public function submitManualAttendance(Request $request)
+    {
+        $user = Auth::user();
+        abort_unless($user->isBranchAdmin(), 403);
+
+        $branchId = $user->getEffectiveBranchId();
+        abort_unless($branchId, 422, 'Branch is not assigned.');
+
+        $validated = $request->validate([
+            'employee_profile_id' => 'required|integer|exists:employee_profiles,id',
+            'attendance_date' => 'required|date|before_or_equal:today',
+            'time_in' => 'required|date_format:H:i',
+            'time_out' => 'required|date_format:H:i|after:time_in',
+            'reason' => 'required|string|min:5|max:1000',
+        ]);
+
+        $employee = EmployeeProfile::query()
+            ->whereKey($validated['employee_profile_id'])
+            ->where('branch_id', $branchId)
+            ->firstOrFail();
+
+        $attendanceDate = Carbon::parse($validated['attendance_date'])->toDateString();
+        $attendance = AttendanceLog::forEmployeeProfile(
+            $employee->id,
+            $employee->user_id,
+            $branchId
+        )->whereDate('attendance_date', $attendanceDate)->first();
+
+        if ($attendance && (
+            $attendance->am_in || $attendance->am_out || $attendance->pm_in || $attendance->pm_out
+            || in_array($attendance->override_status, ['pending_branch', 'pending_system_admin', 'approved'], true)
+        )) {
+            return back()->withInput()->with('error', 'Attendance already exists or is awaiting approval for this employee and date.');
+        }
+
+        $attendance ??= new AttendanceLog();
+        $attendance->fill([
+            'employee_id' => $employee->user_id ?? $employee->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branchId,
+            'attendance_date' => $attendanceDate,
+            'status' => 'absent',
+            'verification_method' => 'branch_head_manual',
+            'override_status' => 'pending_system_admin',
+            'override_reason' => $validated['reason'],
+            'corrected_time_in' => Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone')),
+            'corrected_pm_in' => null,
+            'corrected_time_out' => Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone')),
+            'override_requested_by' => $user->id,
+            'override_reviewed_by' => null,
+            'override_reviewed_at' => null,
+        ]);
+        $attendance->save();
+
+        $this->notifyAttendanceSystemReviewers(
+            $attendance,
+            'Manual attendance needs HR approval',
+            'attendance_adjustment_pending_system'
+        );
+
+        return back()->with('success', 'Manual attendance submitted to HR for approval.');
     }
 
     /**
@@ -887,9 +958,9 @@ class DTRManagementController
         }
         $attendance->employeeProfile?->user?->notify(new SystemNotification(
             'Attendance adjustment approved',
-            'Your attendance adjustment was approved as Present. Recorded attendance times were kept unless an administrator corrected them.',
+            'Your attendance adjustment was approved. Corrected times are now included in your attendance record.',
             'attendance_adjustment_approved',
-            route('employee.dtr.show', $this->dtrIdForAttendance($attendance))
+            $this->employeeDtrUrlForAttendance($attendance)
         ));
 
         return back()->with('success', 'Attendance adjustment approved as Present.');
@@ -916,9 +987,9 @@ class DTRManagementController
             $attendance->update(['override_status' => 'rejected', 'override_reviewed_by' => $user->id, 'override_reviewed_at' => now()]);
             $attendance->employeeProfile?->user?->notify(new SystemNotification(
                 'Attendance adjustment rejected',
-                'Your request to mark the attendance correction as Present was rejected by the Branch Admin.',
+                'Your attendance adjustment was rejected by the Branch Head.',
                 'attendance_adjustment_rejected',
-                route('employee.dtr.show', $this->dtrIdForAttendance($attendance))
+                $this->employeeDtrUrlForAttendance($attendance)
             ));
 
             return back()->with('success', 'Attendance adjustment rejected.');
@@ -931,9 +1002,9 @@ class DTRManagementController
         $attendance->update(['override_status' => 'rejected', 'override_reviewed_by' => $user->id, 'override_reviewed_at' => now()]);
         $attendance->employeeProfile?->user?->notify(new SystemNotification(
             'Attendance adjustment rejected',
-            'Your request to mark the late time-in as Present was rejected.',
+            'Your attendance adjustment was rejected by HR.',
             'attendance_adjustment_rejected',
-            route('employee.dtr.show', $this->dtrIdForAttendance($attendance))
+            $this->employeeDtrUrlForAttendance($attendance)
         ));
 
         return back()->with('success', 'Attendance adjustment rejected.');
@@ -941,23 +1012,39 @@ class DTRManagementController
 
     private function notifyAttendanceSystemReviewers(AttendanceLog $attendance, string $title, string $type): void
     {
+        $dtrId = $this->dtrIdForAttendance($attendance);
+        $url = $dtrId
+            ? route('admin.dtr.show', $dtrId)
+            : route('admin.attendance-management.index');
+
         User::where('role', 'admin')->where(function ($query) {
-            $query->where('admin_type', 'super_admin')->orWhereNull('admin_type');
+            $query->whereIn('admin_type', ['super_admin', 'hr'])->orWhereNull('admin_type');
         })->where('is_active', true)->get()->each(fn ($recipient) => $recipient->notify(new SystemNotification(
             $title,
             'An attendance adjustment was forwarded for final review.',
             $type,
-            route('admin.dtr.show', $this->dtrIdForAttendance($attendance))
+            $url
         )));
     }
 
-    private function dtrIdForAttendance(AttendanceLog $attendance): int
+    private function dtrIdForAttendance(AttendanceLog $attendance): ?int
     {
-        return (int) DTR::where('employee_profile_id', $attendance->employee_profile_id)
+        $dtrId = DTR::where('employee_profile_id', $attendance->employee_profile_id)
             ->whereDate('period_start', '<=', $attendance->attendance_date)
             ->whereDate('period_end', '>=', $attendance->attendance_date)
             ->orderByDesc('id')
             ->value('id');
+
+        return $dtrId === null ? null : (int) $dtrId;
+    }
+
+    private function employeeDtrUrlForAttendance(AttendanceLog $attendance): string
+    {
+        $dtrId = $this->dtrIdForAttendance($attendance);
+
+        return $dtrId
+            ? route('employee.dtr.show', $dtrId)
+            : route('employee.dtr.index');
     }
 
     private function notifySystemReviewers(DTR $dtr): void
