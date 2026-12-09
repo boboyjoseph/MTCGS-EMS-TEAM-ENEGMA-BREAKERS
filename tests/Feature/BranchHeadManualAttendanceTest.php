@@ -260,6 +260,16 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertNull($attendance->corrected_time_out);
         $this->assertSame('pending_system_admin', $attendance->override_status);
 
+        $this->actingAs($branchHead)
+            ->getJson(route('admin.dtr.attendance.manual-availability', [
+                'date' => $date->toDateString(),
+                'employee_profile_id' => $employee->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('has_attendance', true)
+            ->assertJsonPath('time_in', '08:10')
+            ->assertJsonPath('time_out', null);
+
         $hr = User::factory()->create([
             'role' => 'admin',
             'admin_type' => 'hr',

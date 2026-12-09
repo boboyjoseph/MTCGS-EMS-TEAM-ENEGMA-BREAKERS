@@ -850,14 +850,38 @@ class DTRManagementController
 
         $validated = $request->validate([
             'date' => 'required|date|before_or_equal:today',
+            'employee_profile_id' => 'nullable|integer|exists:employee_profiles,id',
         ]);
         $available = app(WorkingDayService::class)->isWorkingDay($validated['date'], $branchId);
+        $employee = $context['employee'];
+
+        if ($employee && !empty($validated['employee_profile_id'])) {
+            abort_unless((int) $validated['employee_profile_id'] === $employee->id, 403);
+        } elseif (!$employee && !empty($validated['employee_profile_id'])) {
+            $employee = EmployeeProfile::query()
+                ->whereKey($validated['employee_profile_id'])
+                ->where('branch_id', $branchId)
+                ->firstOrFail();
+        }
+
+        $attendance = $available && $employee
+            ? AttendanceLog::forEmployeeProfile($employee->id, $employee->user_id, $branchId)
+                ->whereDate('attendance_date', $validated['date'])
+                ->first()
+            : null;
+        $timeIn = $attendance?->corrected_time_in ?? $attendance?->am_in;
+        $timeOut = $attendance?->corrected_time_out ?? $attendance?->pm_out;
 
         return response()->json([
             'available' => $available,
             'message' => $available
-                ? 'Working day. You can enter time-in and time-out.'
+                ? ($attendance
+                    ? 'Working day. Existing attendance times loaded; any changes still need HR approval.'
+                    : 'Working day. You can enter time-in and time-out.')
                 : 'Time-in/out is unavailable on weekends, holidays, and suspensions.',
+            'has_attendance' => (bool) $attendance,
+            'time_in' => $timeIn?->format('H:i'),
+            'time_out' => $timeOut?->format('H:i'),
         ]);
     }
 

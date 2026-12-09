@@ -338,6 +338,7 @@ unset($__errorArgs, $__bag); ?>
         searchInput.addEventListener('input', () => {
             selectedEmployeeInput.value = '';
             searchInput.setCustomValidity('');
+            selectedEmployeeInput.dispatchEvent(new Event('change'));
             openOptions();
         });
 
@@ -352,6 +353,7 @@ unset($__errorArgs, $__bag); ?>
             });
             searchInput.setCustomValidity('');
             closeOptions();
+            selectedEmployeeInput.dispatchEvent(new Event('change'));
         });
 
         searchInput.addEventListener('keydown', (event) => {
@@ -392,12 +394,14 @@ unset($__errorArgs, $__bag); ?>
 
     (() => {
         const dateInput = document.getElementById('attendance_date');
+        const selectedEmployeeInput = document.getElementById('employee_profile_id');
         const availabilityMessage = document.getElementById('attendance-date-availability');
         const timeInputs = [document.getElementById('time_in'), document.getElementById('time_out')];
 
-        if (!dateInput || !availabilityMessage || timeInputs.some((input) => !input)) return;
+        if (!dateInput || !selectedEmployeeInput || !availabilityMessage || timeInputs.some((input) => !input)) return;
 
         let latestRequest = 0;
+        const clearTimes = () => timeInputs.forEach((input) => { input.value = ''; });
         const checkAvailability = async () => {
             const requestId = ++latestRequest;
             const date = dateInput.value;
@@ -412,6 +416,9 @@ unset($__errorArgs, $__bag); ?>
             try {
                 const url = new URL(dateInput.dataset.availabilityUrl, window.location.origin);
                 url.searchParams.set('date', date);
+                if (selectedEmployeeInput.value) {
+                    url.searchParams.set('employee_profile_id', selectedEmployeeInput.value);
+                }
                 const response = await fetch(url, {
                     headers: { Accept: 'application/json' },
                     credentials: 'same-origin',
@@ -427,6 +434,10 @@ unset($__errorArgs, $__bag); ?>
                 availabilityMessage.className = result.available
                     ? 'd-block mt-1 text-success'
                     : 'd-block mt-1 text-danger';
+                if (result.available && result.has_attendance) {
+                    if (!timeInputs[0].value) timeInputs[0].value = result.time_in || '';
+                    if (!timeInputs[1].value) timeInputs[1].value = result.time_out || '';
+                }
                 if (!result.available) dateInput.setCustomValidity(result.message);
             } catch {
                 if (requestId !== latestRequest) return;
@@ -435,7 +446,12 @@ unset($__errorArgs, $__bag); ?>
             }
         };
 
-        dateInput.addEventListener('change', checkAvailability);
+        const refreshSelection = () => {
+            clearTimes();
+            checkAvailability();
+        };
+        dateInput.addEventListener('change', refreshSelection);
+        selectedEmployeeInput.addEventListener('change', refreshSelection);
         dateInput.form?.addEventListener('submit', (event) => {
             if (dateInput.dataset.workingDay !== 'true') {
                 event.preventDefault();
