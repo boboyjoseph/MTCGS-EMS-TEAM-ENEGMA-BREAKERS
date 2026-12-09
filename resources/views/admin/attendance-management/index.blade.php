@@ -403,7 +403,7 @@
                 availabilityMessage.className = result.available
                     ? 'd-block mt-1 text-success'
                     : 'd-block mt-1 text-danger';
-                if (result.available && result.has_attendance) {
+                if (result.has_attendance) {
                     timeInputs[0].value = result.time_in || '';
                     timeInputs[0].defaultValue = result.time_in || '';
                     timeInputs[1].value = result.time_out || '';

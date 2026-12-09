@@ -692,6 +692,10 @@ class DTRManagementController
             ]);
         }
 
+        if (DTR::attendancePeriodIsLocked($employee->id, $attendanceDate)) {
+            return back()->withInput()->with('error', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
+        }
+
         $attendance = AttendanceLog::forEmployeeProfile(
             $employee->id,
             $employee->user_id,
@@ -852,7 +856,7 @@ class DTRManagementController
             'date' => 'required|date|before_or_equal:today',
             'employee_profile_id' => 'nullable|integer|exists:employee_profiles,id',
         ]);
-        $available = app(WorkingDayService::class)->isWorkingDay($validated['date'], $branchId);
+        $isWorkingDay = app(WorkingDayService::class)->isWorkingDay($validated['date'], $branchId);
         $employee = $context['employee'];
 
         if ($employee && !empty($validated['employee_profile_id'])) {
@@ -864,11 +868,15 @@ class DTRManagementController
                 ->firstOrFail();
         }
 
-        $attendance = $available && $employee
+        $attendance = $isWorkingDay && $employee
             ? AttendanceLog::forEmployeeProfile($employee->id, $employee->user_id, $branchId)
                 ->whereDate('attendance_date', $validated['date'])
                 ->first()
             : null;
+        $isLocked = $isWorkingDay && $employee
+            ? DTR::attendancePeriodIsLocked($employee->id, $validated['date'])
+            : false;
+        $available = $isWorkingDay && !$isLocked;
         $timeIn = $attendance?->corrected_time_in ?? $attendance?->am_in;
         $timeOut = $attendance?->corrected_time_out ?? $attendance?->pm_out;
 
@@ -878,7 +886,9 @@ class DTRManagementController
                 ? ($attendance
                     ? 'Working day. Existing attendance times loaded; any changes still need HR approval.'
                     : 'Working day. You can enter time-in and time-out.')
-                : 'Time-in/out is unavailable on weekends, holidays, and suspensions.',
+                : ($isLocked
+                    ? 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.'
+                    : 'Time-in/out is unavailable on weekends, holidays, and suspensions.'),
             'has_attendance' => (bool) $attendance,
             'time_in' => $timeIn?->format('H:i'),
             'time_out' => $timeOut?->format('H:i'),
@@ -1106,6 +1116,10 @@ class DTRManagementController
 
         $dtr = DTR::findOrFail($dtrId);
 
+        if ($dtr->isLockedForAttendanceChanges()) {
+            return redirect()->back()->with('error', 'This submitted DTR cutoff has ended and is locked from further changes.');
+        }
+
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
             if (!$branchId || !$dtr->employeeProfile || $dtr->employeeProfile->branch_id !== $branchId) {
@@ -1134,6 +1148,10 @@ class DTRManagementController
         $user = Auth::user();
         if (!$user->isAdmin() || (!$user->isBranchAdmin() && !$user->isSuperAdmin())) {
             abort(403);
+        }
+
+        if (DTR::attendancePeriodIsLocked($attendance->employee_profile_id, $attendance->attendance_date)) {
+            return back()->with('error', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
         }
 
         $requester = User::find($attendance->override_requested_by);
@@ -1206,6 +1224,10 @@ class DTRManagementController
         $user = Auth::user();
         if (!$user->isAdmin() || (!$user->isBranchAdmin() && !$user->isSuperAdmin())) {
             abort(403);
+        }
+
+        if (DTR::attendancePeriodIsLocked($attendance->employee_profile_id, $attendance->attendance_date)) {
+            return back()->with('error', 'This DTR cutoff was submitted and has ended. Attendance adjustments are locked.');
         }
 
         if ($user->isBranchAdmin()) {

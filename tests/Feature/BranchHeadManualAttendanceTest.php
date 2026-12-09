@@ -357,6 +357,119 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertSame('17:10:00', $approvedAttendance->pm_out->format('H:i:s'));
     }
 
+    public function test_expired_submitted_dtr_locks_attendance_changes_and_recalculation(): void
+    {
+        $branch = $this->createBranch('BR-DTR-LOCKED', 'Locked DTR Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-DTR-LOCKED',
+            'first_name' => 'Locked',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $date = $this->lastWorkingDayBefore($branch, Carbon::today()->subDays(30));
+        [$periodStart, $periodEnd] = DTR::cutoffPeriodFor($date);
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'status' => 'submitted',
+            'days_present' => 6,
+            'total_hours' => 48,
+        ]);
+        $attendance = AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => $date->toDateString(),
+            'am_in' => $date->copy()->setTime(8, 0),
+            'pm_out' => $date->copy()->setTime(17, 0),
+            'status' => 'present',
+            'verification_method' => 'fingerprint',
+        ]);
+
+        $this->assertTrue($dtr->isLockedForAttendanceChanges());
+        $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $date->toDateString(),
+            'time_in' => '08:30',
+            'time_out' => '17:30',
+            'reason' => 'Attempt to alter submitted attendance',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertNull($attendance->fresh()->corrected_time_in);
+        $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
+
+        $this->actingAs($branchHead)
+            ->getJson(route('admin.dtr.attendance.manual-availability', [
+                'date' => $date->toDateString(),
+                'employee_profile_id' => $employee->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('available', false)
+            ->assertJsonPath('has_attendance', true)
+            ->assertJsonPath('message', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
+
+        $this->actingAs($employeeUser)->post(route('employee.dtr.attendance.adjust-present', $attendance), [
+            'reason' => 'Attempt to alter submitted attendance',
+            'corrected_time_in' => '08:15',
+            'corrected_time_out' => '17:15',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $attendance->update([
+            'override_status' => 'pending_system_admin',
+            'corrected_time_in' => $date->copy()->setTime(8, 15),
+            'corrected_time_out' => $date->copy()->setTime(17, 15),
+            'override_requested_by' => $branchHead->id,
+        ]);
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
+        $this->assertSame('pending_system_admin', $attendance->fresh()->override_status);
+
+        $recalculatedDtr = DTR::generateForCurrentPeriod($employee->id, $date);
+        $this->assertSame(6, $recalculatedDtr->fresh()->days_present);
+        $this->assertSame(48.0, (float) $recalculatedDtr->fresh()->total_hours);
+
+        $branchAdmin = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'branch_admin',
+            'branch_id' => $branch->id,
+        ]);
+        $this->actingAs($branchAdmin)
+            ->post(route('admin.dtr.approve', $dtr))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+        $this->assertSame('pending_system_admin', $dtr->fresh()->status);
+        $this->assertTrue($dtr->fresh()->isLockedForAttendanceChanges());
+
+        $superAdmin = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+        ]);
+        $this->actingAs($superAdmin)
+            ->post(route('admin.dtr.reject', $dtr))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('pending_system_admin', $dtr->fresh()->status);
+    }
+
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void
     {
         $branch = $this->createBranch('BR-MANUAL-OWN', 'Own Branch');

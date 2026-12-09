@@ -492,6 +492,7 @@
                                                 && $day['log']->am_in->format('H:i:s') > '07:00:00';
                                             $canRequestCorrection = !$isNotEmployed && !$isSuspension && $day['log']
                                                 && !$isLeave && !$isLWOP
+                                                && !$dtr->isLockedForAttendanceChanges()
                                                 && (in_array($attendanceStatus, ['Late', 'Late / Early Out', 'Early Out', 'Half Day'], true) || $legacyApprovedWithoutCorrection)
                                                 && (!in_array($day['log']->override_status, ['pending_branch', 'pending_system_admin', 'approved'], true) || $legacyApprovedWithoutCorrection);
                                             $correctionFormId = 'attendance-correction-' . ($day['log']->id ?? $day['date']->format('Ymd'));

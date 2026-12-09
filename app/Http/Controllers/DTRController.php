@@ -426,6 +426,10 @@ class DTRController extends Controller
             abort(403);
         }
 
+        if (DTR::attendancePeriodIsLocked($attendance->employee_profile_id, $attendance->attendance_date)) {
+            return back()->with('error', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
+        }
+
         $request->validate([
             'corrected_time_in' => 'nullable|date_format:H:i',
             'corrected_pm_in' => 'nullable|date_format:H:i',

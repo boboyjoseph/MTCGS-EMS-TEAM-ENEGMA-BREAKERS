@@ -136,6 +136,10 @@ class DTR extends Model
      */
     public function calculateTotals()
     {
+        if ($this->isLockedForAttendanceChanges()) {
+            return $this;
+        }
+
         $logs = $this->attendanceLogs();
         $logsByDate = $logs->keyBy(function ($log) {
             return $log->attendance_date->format('Y-m-d');
@@ -305,6 +309,10 @@ class DTR extends Model
             ->first();
 
         if ($existing) {
+            if ($existing->isLockedForAttendanceChanges()) {
+                return $existing;
+            }
+
             $existing->calculateTotals();
             $existing->save();
 
@@ -418,6 +426,26 @@ class DTR extends Model
     public function canSubmit()
     {
         return in_array($this->status, ['draft', 'rejected'], true);
+    }
+
+    public function isLockedForAttendanceChanges(): bool
+    {
+        return $this->period_end
+            && $this->period_end->lt(Carbon::today())
+            && in_array($this->status, ['submitted', 'pending_system_admin', 'pending_finance_head', 'approved'], true);
+    }
+
+    public static function attendancePeriodIsLocked(int $employeeProfileId, Carbon|string $attendanceDate): bool
+    {
+        $date = Carbon::parse($attendanceDate)->toDateString();
+
+        return self::query()
+            ->where('employee_profile_id', $employeeProfileId)
+            ->whereDate('period_start', '<=', $date)
+            ->whereDate('period_end', '>=', $date)
+            ->whereDate('period_end', '<', Carbon::today()->toDateString())
+            ->whereIn('status', ['submitted', 'pending_system_admin', 'pending_finance_head', 'approved'])
+            ->exists();
     }
 
     /**
