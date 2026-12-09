@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AdminProfile;
 use App\Models\AttendanceLog;
 use App\Models\Branch;
+use App\Models\BranchHeadProfile;
 use App\Models\DTR;
 use App\Models\EmployeeProfile;
 use App\Models\PayrollEntry;
@@ -364,6 +365,26 @@ class AttendanceSingleStepUiTest extends TestCase
         $this->assertNotSame($firstUpdatedAt, $secondResponse->json('latest_attendance_updated_at'));
 
         $firstWorkflowSnapshot = $secondResponse->json('workflow_updates');
+        $historicalAttendance = AttendanceLog::create([
+            'employee_id' => $employee->user_id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => 1,
+            'attendance_date' => today()->subDays(30),
+            'am_in' => now()->subDays(30)->setTime(8, 0, 0),
+            'status' => 'present',
+            'verification_method' => 'branch_head_manual',
+        ]);
+        $historicalAttendance->forceFill([
+            'pm_out' => now()->subDays(30)->setTime(17, 0, 0),
+            'updated_at' => now()->addSeconds(2),
+        ])->save();
+
+        $thirdResponse = $this->getJson('/live-updates');
+        $thirdResponse->assertOk();
+        $thirdResponse->assertJsonPath('latest_attendance_id', $attendance->id);
+        $this->assertNotSame($firstWorkflowSnapshot['attendance'], $thirdResponse->json('workflow_updates.attendance'));
+
+        $firstWorkflowSnapshot = $thirdResponse->json('workflow_updates');
         $dtr = DTR::create([
             'employee_profile_id' => $employee->id,
             'period_start' => today()->startOfMonth(),
@@ -372,11 +393,11 @@ class AttendanceSingleStepUiTest extends TestCase
         ]);
         $dtr->forceFill(['status' => 'submitted', 'updated_at' => now()->addSeconds(2)])->save();
 
-        $thirdResponse = $this->getJson('/live-updates');
-        $thirdResponse->assertOk();
-        $this->assertNotSame($firstWorkflowSnapshot['dtr'], $thirdResponse->json('workflow_updates.dtr'));
+        $fourthResponse = $this->getJson('/live-updates');
+        $fourthResponse->assertOk();
+        $this->assertNotSame($firstWorkflowSnapshot['dtr'], $fourthResponse->json('workflow_updates.dtr'));
 
-        $firstPayrollSnapshot = $thirdResponse->json('workflow_updates.payroll');
+        $firstPayrollSnapshot = $fourthResponse->json('workflow_updates.payroll');
         $period = PayrollPeriod::create([
             'branch_id' => 1,
             'period_code' => 'PRD-LIVE-UPDATE',
@@ -393,9 +414,9 @@ class AttendanceSingleStepUiTest extends TestCase
         ]);
         $payrollEntry->forceFill(['status' => 'approved', 'updated_at' => now()->addSeconds(3)])->save();
 
-        $fourthResponse = $this->getJson('/live-updates');
-        $fourthResponse->assertOk();
-        $this->assertNotSame($firstPayrollSnapshot, $fourthResponse->json('workflow_updates.payroll'));
+        $fifthResponse = $this->getJson('/live-updates');
+        $fifthResponse->assertOk();
+        $this->assertNotSame($firstPayrollSnapshot, $fifthResponse->json('workflow_updates.payroll'));
     }
 
     public function test_dashboard_and_dtr_refresh_only_after_server_side_updates(): void
@@ -406,7 +427,79 @@ class AttendanceSingleStepUiTest extends TestCase
         $this->assertStringContainsString('workflowWasUpdated', $layout);
         $this->assertStringContainsString('!hasUnsavedAttendanceCorrection()', $layout);
         $this->assertStringContainsString('[form^="attendance-correction-"]', $layout);
+        $this->assertStringContainsString('attendance-management', $layout);
+        $this->assertStringContainsString("getElementById('manual-attendance-form')", $layout);
         $this->assertStringNotContainsString('isAttendanceRefreshPage', $layout);
+    }
+
+    public function test_branch_head_live_updates_include_other_employees_in_their_branch(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-BH-LIVE',
+            'branch_name' => 'Branch Head Live Updates',
+            'address' => 'Branch Head Live Updates Address',
+        ]);
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+            'profile_type' => BranchHeadProfile::class,
+        ]);
+        $branchHeadEmployee = EmployeeProfile::create([
+            'user_id' => $branchHead->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-BH-LIVE',
+            'first_name' => 'Branch',
+            'last_name' => 'Head',
+            'position' => 'Branch Head',
+            'date_hired' => now()->subYear()->toDateString(),
+        ]);
+        $branchHeadProfile = BranchHeadProfile::create([
+            'user_id' => $branchHead->id,
+            'branch_id' => $branch->id,
+            'employee_profile_id' => $branchHeadEmployee->id,
+            'employee_number' => 'EMP-BH-LIVE',
+            'first_name' => 'Branch',
+            'last_name' => 'Head',
+            'position' => 'Branch Head',
+        ]);
+        $branchHead->update(['profile_id' => $branchHeadProfile->id]);
+
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-STAFF-LIVE',
+            'first_name' => 'Staff',
+            'last_name' => 'Member',
+            'position' => 'Staff',
+            'date_hired' => now()->subYear()->toDateString(),
+        ]);
+        $attendance = AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => today()->subDays(30),
+            'am_in' => now()->subDays(30)->setTime(8, 0),
+            'status' => 'present',
+            'verification_method' => 'fingerprint',
+        ]);
+
+        $firstResponse = $this->actingAs($branchHead)->getJson('/live-updates');
+        $firstResponse->assertOk();
+        $firstAttendanceSnapshot = $firstResponse->json('workflow_updates.attendance');
+
+        $attendance->forceFill([
+            'corrected_time_in' => now()->subDays(30)->setTime(8, 15),
+            'override_status' => 'pending_system_admin',
+            'updated_at' => now()->addSecond(),
+        ])->save();
+
+        $this->getJson('/live-updates')
+            ->assertOk()
+            ->assertJsonPath('workflow_updates.attendance', fn ($snapshot) => $snapshot !== $firstAttendanceSnapshot);
     }
 
     public function test_employee_dashboard_data_reads_attendance_time_in_and_time_out_columns(): void

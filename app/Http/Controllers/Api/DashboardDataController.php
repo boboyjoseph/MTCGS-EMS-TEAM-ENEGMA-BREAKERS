@@ -215,8 +215,8 @@ class DashboardDataController extends Controller
             ->when($allowedBranchIds !== null, fn ($query) => $query->whereIn('branch_id', $allowedBranchIds))
             ->max('id') ?? 0);
 
-        $latestAttendanceUpdatedAt = AttendanceLog::whereDate('attendance_date', today())
-            ->when($employeeProfileId, fn ($query) => $query->where('employee_profile_id', $employeeProfileId))
+        $latestAttendanceUpdatedAt = AttendanceLog::query()
+            ->when($user->role === 'employee' && $employeeProfileId, fn ($query) => $query->where('employee_profile_id', $employeeProfileId))
             ->when($allowedBranchIds !== null, fn ($query) => $query->whereIn('branch_id', $allowedBranchIds))
             ->max('updated_at');
 

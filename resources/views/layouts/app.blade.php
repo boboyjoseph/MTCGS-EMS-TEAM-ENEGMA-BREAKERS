@@ -1373,7 +1373,7 @@
                     });
                     const workflowWasUpdated = hasLiveUpdatesSnapshot
                         && currentWorkflowUpdatesSnapshot !== workflowUpdatesSnapshot;
-                    const refreshOnAttendanceUrl = /(^|\/)(dashboard|dtr|attendance)(\/|$)|\/finance\/(employee|payroll)(\/|$)|\/admin\/dtr/i.test(window.location.pathname);
+                    const refreshOnAttendanceUrl = /(^|\/)(dashboard|dtr|attendance|attendance-management)(\/|$)|\/finance\/(employee|payroll)(\/|$)|\/admin\/dtr/i.test(window.location.pathname);
                     if (hasLiveUpdatesSnapshot) {
                         arrivals.slice().reverse().forEach(showLiveArrival);
                         if ((arrivals.length > 0 || workflowWasUpdated)
@@ -1405,9 +1405,14 @@
             }
 
             function hasUnsavedAttendanceCorrection() {
-                return Array.from(document.querySelectorAll(
+                const hasUnsavedCorrection = Array.from(document.querySelectorAll(
                     'form[id^="attendance-correction-"] input, form[id^="attendance-correction-"] textarea, form[id^="attendance-correction-"] select, [form^="attendance-correction-"]'
                 )).some((input) => input.value !== input.defaultValue);
+                const manualForm = document.getElementById('manual-attendance-form');
+                const hasUnsavedManualAttendance = manualForm && Array.from(manualForm.querySelectorAll('input, textarea, select'))
+                    .some((input) => input.value !== input.defaultValue);
+
+                return hasUnsavedCorrection || hasUnsavedManualAttendance;
             }
 
             if (liveUpdatesUrl) {

@@ -66,7 +66,7 @@
                 <h5 class="mb-0">Submit Off-Site Attendance</h5>
             </div>
             <div class="card-body">
-                <form method="POST" action="{{ route('admin.dtr.attendance.submit-manual') }}" class="row g-3">
+                <form id="manual-attendance-form" method="POST" action="{{ route('admin.dtr.attendance.submit-manual') }}" class="row g-3">
                     @csrf
                     <div class="col-md-4">
                         @php
@@ -367,7 +367,10 @@
         if (!dateInput || !selectedEmployeeInput || !availabilityMessage || timeInputs.some((input) => !input)) return;
 
         let latestRequest = 0;
-        const clearTimes = () => timeInputs.forEach((input) => { input.value = ''; });
+        const clearTimes = () => timeInputs.forEach((input) => {
+            input.value = '';
+            input.defaultValue = '';
+        });
         const checkAvailability = async () => {
             const requestId = ++latestRequest;
             const date = dateInput.value;
@@ -401,8 +404,10 @@
                     ? 'd-block mt-1 text-success'
                     : 'd-block mt-1 text-danger';
                 if (result.available && result.has_attendance) {
-                    if (!timeInputs[0].value) timeInputs[0].value = result.time_in || '';
-                    if (!timeInputs[1].value) timeInputs[1].value = result.time_out || '';
+                    timeInputs[0].value = result.time_in || '';
+                    timeInputs[0].defaultValue = result.time_in || '';
+                    timeInputs[1].value = result.time_out || '';
+                    timeInputs[1].defaultValue = result.time_out || '';
                 }
                 if (!result.available) dateInput.setCustomValidity(result.message);
             } catch {
