@@ -235,7 +235,7 @@
         }
     </style>
 </head>
-<body>
+<body data-turbo="false">
     <div class="auth-shell">
         <!-- Left branding panel -->
         <aside class="auth-brand">
