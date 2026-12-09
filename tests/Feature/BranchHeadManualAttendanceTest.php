@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AttendanceLog;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use App\Models\CalendarEvent;
 use App\Models\DTR;
@@ -215,6 +216,72 @@ class BranchHeadManualAttendanceTest extends TestCase
             ->assertSee('08:10 AM');
     }
 
+    public function test_branch_head_can_submit_time_in_first_and_add_time_out_before_hr_approval(): void
+    {
+        $branch = $this->createBranch('BR-MANUAL-PARTIAL', 'Partial Manual Attendance Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-MANUAL-PARTIAL',
+            'first_name' => 'Partial',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $date = $this->lastWorkingDayBefore($branch, Carbon::today());
+
+        $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $date->toDateString(),
+            'time_in' => '08:10',
+            'reason' => 'Working at an external client site',
+        ])->assertRedirect();
+
+        $attendance = AttendanceLog::where('employee_profile_id', $employee->id)
+            ->whereDate('attendance_date', $date)
+            ->firstOrFail();
+        $this->assertSame('08:10:00', $attendance->corrected_time_in->format('H:i:s'));
+        $this->assertNull($attendance->corrected_time_out);
+        $this->assertSame('pending_system_admin', $attendance->override_status);
+
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('pending_system_admin', $attendance->fresh()->override_status);
+
+        $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $date->toDateString(),
+            'time_out' => '17:05',
+            'reason' => 'Working at an external client site',
+        ])->assertRedirect();
+
+        $attendance->refresh();
+        $this->assertSame('08:10:00', $attendance->corrected_time_in->format('H:i:s'));
+        $this->assertSame('17:05:00', $attendance->corrected_time_out->format('H:i:s'));
+        $this->assertSame('pending_system_admin', $attendance->override_status);
+
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect();
+        $this->assertSame('approved', $attendance->fresh()->override_status);
+        $this->assertSame('08:10:00', $attendance->fresh()->am_in->format('H:i:s'));
+        $this->assertSame('17:05:00', $attendance->fresh()->pm_out->format('H:i:s'));
+    }
+
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void
     {
         $branch = $this->createBranch('BR-MANUAL-OWN', 'Own Branch');
@@ -250,7 +317,7 @@ class BranchHeadManualAttendanceTest extends TestCase
         ]);
     }
 
-    public function test_branch_head_cannot_replace_existing_biometric_attendance(): void
+    public function test_branch_head_can_request_hr_approved_changes_to_existing_biometric_attendance(): void
     {
         $branch = $this->createBranch('BR-MANUAL-EXISTING', 'Existing Attendance Branch');
         $branchHead = User::factory()->create([
@@ -277,6 +344,7 @@ class BranchHeadManualAttendanceTest extends TestCase
             'branch_id' => $branch->id,
             'attendance_date' => $date->toDateString(),
             'am_in' => $date->copy()->setTime(8, 0),
+            'pm_out' => $date->copy()->setTime(17, 0),
             'status' => 'present',
             'verification_method' => 'fingerprint',
         ]);
@@ -285,13 +353,37 @@ class BranchHeadManualAttendanceTest extends TestCase
             'employee_profile_id' => $employee->id,
             'attendance_date' => $date->toDateString(),
             'time_in' => '08:30',
-            'time_out' => '17:00',
-            'reason' => 'Working at an external client site',
-        ])->assertRedirect()->assertSessionHas('error');
+            'time_out' => '17:15',
+            'reason' => 'Fingerprint reader did not record the correct times',
+        ])->assertRedirect()->assertSessionHas('success');
 
         $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
+        $this->assertSame('17:00:00', $attendance->fresh()->pm_out->format('H:i:s'));
+        $this->assertSame('08:30:00', $attendance->fresh()->corrected_time_in->format('H:i:s'));
+        $this->assertSame('17:15:00', $attendance->fresh()->corrected_time_out->format('H:i:s'));
+        $this->assertSame('pending_system_admin', $attendance->fresh()->override_status);
+        $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
         $this->assertSame('fingerprint', $attendance->fresh()->verification_method);
-        $this->assertNull($attendance->fresh()->override_status);
+        $auditLog = AuditLog::where('auditable_type', AttendanceLog::class)
+            ->where('auditable_id', $attendance->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame($branchHead->id, $auditLog->user_id);
+        $this->assertSame('08:30:00', Carbon::parse($auditLog->new_values['corrected_time_in'])->format('H:i:s'));
+
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect();
+
+        $approvedAttendance = $attendance->fresh();
+        $this->assertSame('approved', $approvedAttendance->override_status);
+        $this->assertSame('08:30:00', $approvedAttendance->am_in->format('H:i:s'));
+        $this->assertSame('17:15:00', $approvedAttendance->pm_out->format('H:i:s'));
+        $this->assertSame('branch_head_manual', $approvedAttendance->verification_method);
     }
 
     public function test_working_branch_dropdown_shows_long_names_and_switches_branch(): void

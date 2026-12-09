@@ -1521,8 +1521,15 @@
                 const sidebar = document.getElementById('sidebar');
                 if (window.innerWidth <= 992 && sidebar) {
                     sidebar.classList.remove('is-open');
+                    document.getElementById('menuToggle')?.setAttribute('aria-expanded', 'false');
                 }
             }
+
+            document.addEventListener('turbo:before-visit', closeSidebar);
+            document.addEventListener('turbo:load', function () {
+                restoreSidebarScroll();
+                closeSidebar();
+            });
 
             document.addEventListener('click', function (event) {
                 const menuToggle = event.target.closest('#menuToggle');

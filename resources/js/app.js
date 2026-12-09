@@ -4,6 +4,7 @@ import * as Turbo from '@hotwired/turbo';
 
 window.bootstrap = bootstrap;
 window.Turbo = Turbo;
+Turbo.start();
 
 // Alpine.js for Livewire (kung ginagamit)
 import Alpine from 'alpinejs';

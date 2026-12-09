@@ -658,10 +658,16 @@ class DTRManagementController
         $validated = $request->validate([
             'employee_profile_id' => 'required|integer|exists:employee_profiles,id',
             'attendance_date' => 'required|date|before_or_equal:today',
-            'time_in' => 'required|date_format:H:i',
-            'time_out' => 'required|date_format:H:i|after:time_in',
+            'time_in' => 'nullable|date_format:H:i',
+            'time_out' => 'nullable|date_format:H:i',
             'reason' => 'required|string|min:5|max:1000',
         ]);
+
+        if (empty($validated['time_in']) && empty($validated['time_out'])) {
+            return back()->withInput()->withErrors([
+                'time_in' => 'Enter Time In, Time Out, or both.',
+            ]);
+        }
 
         if ($context['employee']) {
             abort_unless((int) $validated['employee_profile_id'] === $context['employee']->id, 403);
@@ -686,31 +692,140 @@ class DTRManagementController
             $branchId
         )->whereDate('attendance_date', $attendanceDate)->first();
 
-        if ($attendance && (
-            $attendance->am_in || $attendance->am_out || $attendance->pm_in || $attendance->pm_out
-            || in_array($attendance->override_status, ['pending_branch', 'pending_system_admin', 'approved'], true)
-        )) {
-            return back()->withInput()->with('error', 'Attendance already exists or is awaiting approval for this employee and date.');
+        if ($attendance) {
+            $isPendingManual = in_array($attendance->override_status, ['pending_branch', 'pending_system_admin'], true)
+                && in_array($attendance->verification_method, ['branch_head_manual', 'finance_officer_manual'], true)
+                && $attendance->corrected_time_in;
+
+            if ($isPendingManual) {
+                $requestedTimeIn = !empty($validated['time_in'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone'))
+                    : null;
+                $requestedTimeOut = !empty($validated['time_out'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone'))
+                    : null;
+                $proposedTimeIn = $requestedTimeIn ?? $attendance->corrected_time_in;
+                $proposedTimeOut = $requestedTimeOut ?? $attendance->corrected_time_out;
+
+                if ($proposedTimeOut && !$proposedTimeOut->gt($proposedTimeIn)) {
+                    return back()->withInput()->withErrors([
+                        'time_out' => 'Time Out must be later than Time In.',
+                    ]);
+                }
+
+                $attendance->corrected_time_in = $proposedTimeIn;
+                $attendance->corrected_time_out = $proposedTimeOut;
+                $attendance->override_reason = $validated['reason'];
+                $attendance->override_requested_by = $user->id;
+                $attendance->override_reviewed_by = null;
+                $attendance->override_reviewed_at = null;
+                $attendance->save();
+
+                if ($proposedTimeIn && $proposedTimeOut) {
+                    $this->notifyAttendanceSystemReviewers(
+                        $attendance,
+                        'Manual attendance is ready for HR review',
+                        'attendance_adjustment_pending_system'
+                    );
+
+                    return back()->with('success', 'Manual attendance updated and submitted for HR approval.');
+                }
+
+                return back()->with('success', 'Time In saved. Add Time Out later to complete this request for HR approval.');
+            }
+
+            $hasRecordedAttendance = $attendance->am_in || $attendance->am_out || $attendance->pm_in || $attendance->pm_out;
+            $isAwaitingReview = in_array($attendance->override_status, ['pending_branch', 'pending_system_admin'], true);
+
+            if ($hasRecordedAttendance && !$isAwaitingReview && $user->isBranchAdmin()) {
+                $proposedTimeIn = !empty($validated['time_in'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone'))
+                    : null;
+                $proposedTimeOut = !empty($validated['time_out'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone'))
+                    : null;
+                $effectiveTimeIn = $proposedTimeIn ?? $attendance->am_in;
+                $effectiveTimeOut = $proposedTimeOut ?? $attendance->pm_out;
+
+                if (!$proposedTimeIn && !$proposedTimeOut) {
+                    return back()->withInput()->withErrors([
+                        'time_in' => 'Enter at least one corrected time.',
+                    ]);
+                }
+                if (!$effectiveTimeIn || !$effectiveTimeOut) {
+                    return back()->withInput()->with('error', 'Both Time In and Time Out must be available before requesting an attendance correction.');
+                }
+                if (!$effectiveTimeOut->gt($effectiveTimeIn)) {
+                    return back()->withInput()->withErrors([
+                        'time_out' => 'Time Out must be later than Time In.',
+                    ]);
+                }
+
+                $attendance->update([
+                    'override_status' => 'pending_system_admin',
+                    'override_reason' => $validated['reason'],
+                    'corrected_time_in' => $proposedTimeIn,
+                    'corrected_pm_in' => null,
+                    'corrected_time_out' => $proposedTimeOut,
+                    'override_requested_by' => $user->id,
+                    'override_reviewed_by' => null,
+                    'override_reviewed_at' => null,
+                ]);
+                $this->notifyAttendanceSystemReviewers(
+                    $attendance,
+                    'Attendance correction needs HR approval',
+                    'attendance_adjustment_pending_system'
+                );
+
+                return back()->with('success', 'Attendance correction submitted. Recorded times will change only after HR approval.');
+            }
+
+            if ($attendance->am_in || $attendance->am_out || $attendance->pm_in || $attendance->pm_out
+                || $attendance->corrected_time_in || $attendance->corrected_time_out
+                || $isAwaitingReview || $attendance->override_status === 'approved') {
+                return back()->withInput()->with('error', 'Attendance already exists or is awaiting approval for this employee and date.');
+            }
+        }
+
+        if ((!$attendance || !$attendance->corrected_time_in) && empty($validated['time_in'])) {
+            return back()->withInput()->withErrors([
+                'time_in' => 'Time In is required when starting a new attendance request.',
+            ]);
         }
 
         $attendance ??= new AttendanceLog();
-        $attendance->fill([
-            'employee_id' => $employee->user_id ?? $employee->id,
-            'employee_profile_id' => $employee->id,
-            'branch_id' => $branchId,
-            'attendance_date' => $attendanceDate,
-            'status' => 'absent',
-            'verification_method' => $context['verification_method'],
-            'override_status' => 'pending_system_admin',
-            'override_reason' => $validated['reason'],
-            'corrected_time_in' => Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone')),
-            'corrected_pm_in' => null,
-            'corrected_time_out' => Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone')),
-            'override_requested_by' => $user->id,
-            'override_reviewed_by' => null,
-            'override_reviewed_at' => null,
-        ]);
-        $attendance->save();
+        if (!$attendance->am_in && !$attendance->am_out && !$attendance->pm_in && !$attendance->pm_out
+            && !$attendance->corrected_time_in && !$attendance->corrected_time_out
+            && !$attendance->override_status) {
+            $correctedTimeIn = Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone'));
+            $correctedTimeOut = !empty($validated['time_out'])
+                ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone'))
+                : null;
+            if ($correctedTimeOut && !$correctedTimeOut->gt($correctedTimeIn)) {
+                return back()->withInput()->withErrors([
+                    'time_out' => 'Time Out must be later than Time In.',
+                ]);
+            }
+
+            $attendance = new AttendanceLog();
+            $attendance->fill([
+                'employee_id' => $employee->user_id ?? $employee->id,
+                'employee_profile_id' => $employee->id,
+                'branch_id' => $branchId,
+                'attendance_date' => $attendanceDate,
+                'status' => 'absent',
+                'verification_method' => $context['verification_method'],
+                'override_status' => 'pending_system_admin',
+                'override_reason' => $validated['reason'],
+                'corrected_time_in' => $correctedTimeIn,
+                'corrected_pm_in' => null,
+                'corrected_time_out' => $correctedTimeOut,
+                'override_requested_by' => $user->id,
+                'override_reviewed_by' => null,
+                'override_reviewed_at' => null,
+            ]);
+            $attendance->save();
+        }
 
         $this->notifyAttendanceSystemReviewers(
             $attendance,
@@ -991,6 +1106,18 @@ class DTRManagementController
             abort(403);
         }
 
+        $requester = User::find($attendance->override_requested_by);
+        $requiresCompleteTimes = in_array($attendance->verification_method, ['branch_head_manual', 'finance_officer_manual'], true)
+            || $requester?->isBranchAdmin();
+        $effectiveTimeIn = $attendance->corrected_time_in ?? $attendance->am_in;
+        $effectiveTimeOut = $attendance->corrected_time_out ?? $attendance->pm_out;
+        if ($requiresCompleteTimes && (!$effectiveTimeIn || !$effectiveTimeOut)) {
+            return back()->with('error', 'This manual attendance is incomplete. Add both Time In and Time Out before approval.');
+        }
+        if ($requiresCompleteTimes && !$effectiveTimeOut->gt($effectiveTimeIn)) {
+            return back()->with('error', 'Time Out must be later than Time In before approval.');
+        }
+
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
             if (!$branchId || $attendance->employeeProfile?->branch_id !== $branchId) {
@@ -1025,6 +1152,9 @@ class DTRManagementController
         }
         if ($attendance->corrected_time_out) {
             $updates['pm_out'] = $attendance->corrected_time_out;
+        }
+        if ($requester?->isBranchAdmin()) {
+            $updates['verification_method'] = 'branch_head_manual';
         }
         $attendance->update($updates);
         DTR::generateForCurrentPeriod(

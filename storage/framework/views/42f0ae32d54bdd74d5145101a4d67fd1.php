@@ -112,7 +112,7 @@ unset($__errorArgs, $__bag); ?>
                     </div>
                     <div class="col-md-2">
                         <label for="time_in" class="form-label">Time In</label>
-                        <input id="time_in" type="time" name="time_in" class="form-control" value="<?php echo e(old('time_in')); ?>" required>
+                        <input id="time_in" type="time" name="time_in" class="form-control" value="<?php echo e(old('time_in')); ?>">
                         <?php $__errorArgs = ['time_in'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :
@@ -124,7 +124,8 @@ unset($__errorArgs, $__bag); ?>
                     </div>
                     <div class="col-md-2">
                         <label for="time_out" class="form-label">Time Out</label>
-                        <input id="time_out" type="time" name="time_out" class="form-control" value="<?php echo e(old('time_out')); ?>" required>
+                        <input id="time_out" type="time" name="time_out" class="form-control" value="<?php echo e(old('time_out')); ?>">
+                        <small class="form-text text-muted">Submit both together, or Time In first and Time Out later. Existing times change only after HR approves your correction.</small>
                         <?php $__errorArgs = ['time_out'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :
@@ -241,14 +242,18 @@ unset($__errorArgs, $__bag); ?>
                                         <div class="small text-muted">Corrected Out: <?php echo e($log->corrected_time_out ? $log->corrected_time_out->format('h:i A') : '--'); ?></div>
                                     </td>
                                     <td>
-                                        <?php if($log->override_status === 'pending_branch'): ?>
+                                        <?php if(in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true) && (!$log->corrected_time_in || !$log->corrected_time_out)): ?>
+                                            <span class="badge bg-warning text-dark">Awaiting Time Out</span>
+                                        <?php elseif($log->override_status === 'pending_branch'): ?>
                                             <span class="badge bg-warning text-dark">Pending Branch Review</span>
                                         <?php else: ?>
                                             <span class="badge bg-info text-dark">Pending HR Review</span>
                                         <?php endif; ?>
                                     </td>
                                     <td class="text-center">
-                                        <?php if(Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch'): ?>
+                                        <?php if(in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true) && (!$log->corrected_time_in || !$log->corrected_time_out)): ?>
+                                            <span class="small text-muted">Approval is available after both times are submitted.</span>
+                                        <?php elseif(Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch'): ?>
                                             <div class="d-flex justify-content-center gap-2 flex-wrap">
                                                 <form method="POST" action="<?php echo e(route('admin.dtr.attendance.approve-adjustment', $log->id)); ?>" class="d-inline">
                                                     <?php echo csrf_field(); ?>

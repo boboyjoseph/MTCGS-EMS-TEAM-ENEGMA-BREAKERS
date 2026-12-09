@@ -100,12 +100,13 @@
                     </div>
                     <div class="col-md-2">
                         <label for="time_in" class="form-label">Time In</label>
-                        <input id="time_in" type="time" name="time_in" class="form-control" value="{{ old('time_in') }}" required>
+                        <input id="time_in" type="time" name="time_in" class="form-control" value="{{ old('time_in') }}">
                         @error('time_in') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-2">
                         <label for="time_out" class="form-label">Time Out</label>
-                        <input id="time_out" type="time" name="time_out" class="form-control" value="{{ old('time_out') }}" required>
+                        <input id="time_out" type="time" name="time_out" class="form-control" value="{{ old('time_out') }}">
+                        <small class="form-text text-muted">Submit both together, or Time In first and Time Out later. Existing times change only after HR approves your correction.</small>
                         @error('time_out') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-12">
@@ -208,14 +209,18 @@
                                         <div class="small text-muted">Corrected Out: {{ $log->corrected_time_out ? $log->corrected_time_out->format('h:i A') : '--' }}</div>
                                     </td>
                                     <td>
-                                        @if ($log->override_status === 'pending_branch')
+                                        @if (in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true) && (!$log->corrected_time_in || !$log->corrected_time_out))
+                                            <span class="badge bg-warning text-dark">Awaiting Time Out</span>
+                                        @elseif ($log->override_status === 'pending_branch')
                                             <span class="badge bg-warning text-dark">Pending Branch Review</span>
                                         @else
                                             <span class="badge bg-info text-dark">Pending HR Review</span>
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        @if (Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch')
+                                        @if (in_array($log->verification_method, ['branch_head_manual', 'finance_officer_manual'], true) && (!$log->corrected_time_in || !$log->corrected_time_out))
+                                            <span class="small text-muted">Approval is available after both times are submitted.</span>
+                                        @elseif (Auth::user()->isBranchAdmin() && $log->override_status === 'pending_branch')
                                             <div class="d-flex justify-content-center gap-2 flex-wrap">
                                                 <form method="POST" action="{{ route('admin.dtr.attendance.approve-adjustment', $log->id) }}" class="d-inline">
                                                     @csrf
