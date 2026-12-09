@@ -49,9 +49,9 @@
                                     <i class="fas fa-camera"></i>
                                 </span>
                             </label>
-                            <input type="file" name="profile_photo" id="profile_photo" class="visually-hidden" accept="image/jpeg,image/png,image/webp" required>
+                            <input type="file" name="profile_photo" id="profile_photo" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" required>
                             <div class="small text-muted mt-2">Click the profile icon to upload a picture</div>
-                            <div class="small text-muted">JPG, PNG, or WEBP up to 2 MB.</div>
+                            <div class="small text-muted">JPG, PNG, WEBP, GIF, or BMP up to 5 MB.</div>
                         </div>
                         @error('profile_photo')
                             <div class="text-danger small text-center mt-1">{{ $message }}</div>

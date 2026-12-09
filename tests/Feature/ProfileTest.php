@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\EmployeeProfile;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
@@ -31,6 +34,36 @@ class ProfileTest extends TestCase
             ->assertOk()
             ->assertSee('Profile photo updated successfully.')
             ->assertSee('data-auto-dismiss="5000"', false);
+    }
+
+    public function test_user_can_upload_a_profile_photo_larger_than_two_megabytes(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create([
+            'profile_type' => EmployeeProfile::class,
+        ]);
+        $profile = EmployeeProfile::create([
+            'user_id' => $user->id,
+            'branch_id' => $user->branch_id,
+            'employee_number' => 'EMP-PROFILE-PHOTO-LARGE',
+            'first_name' => 'Profile',
+            'last_name' => 'Photo',
+            'position' => 'Staff',
+            'date_hired' => now()->subYear()->toDateString(),
+        ]);
+        $user->update(['profile_id' => $profile->id]);
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->post(route('profile.photo.save'), [
+                'profile_photo' => UploadedFile::fake()->image('profile.png')->size(4 * 1024),
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotNull($profile->fresh()->profile_photo);
+        Storage::disk('public')->assertExists($profile->fresh()->profile_photo);
     }
 
     public function test_profile_information_can_be_updated(): void

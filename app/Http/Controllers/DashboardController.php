@@ -543,7 +543,7 @@ class DashboardController extends Controller
         abort_unless($profile, 403);
 
         $validated = $request->validate([
-            'profile_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'profile_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp,gif,bmp', 'max:5120'],
         ]);
 
         $oldPath = $profile->profile_photo;
