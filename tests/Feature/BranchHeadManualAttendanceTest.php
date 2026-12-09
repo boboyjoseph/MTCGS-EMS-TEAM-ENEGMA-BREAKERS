@@ -84,6 +84,14 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertSame('08:15:00', $attendance->corrected_time_in->format('H:i:s'));
         $this->assertSame('17:00:00', $attendance->corrected_time_out->format('H:i:s'));
 
+        $this->actingAs($branchHead)
+            ->get(route('admin.attendance-management.index'))
+            ->assertOk()
+            ->assertSee('Off Site Employee')
+            ->assertSee('Pending HR Review')
+            ->assertSee('08:15 AM')
+            ->assertSee('05:00 PM');
+
         $this->actingAs($employeeUser)
             ->get(route('employee.dtr.show', $dtr))
             ->assertOk()
@@ -280,6 +288,63 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertSame('approved', $attendance->fresh()->override_status);
         $this->assertSame('08:10:00', $attendance->fresh()->am_in->format('H:i:s'));
         $this->assertSame('17:05:00', $attendance->fresh()->pm_out->format('H:i:s'));
+    }
+
+    public function test_branch_head_can_submit_past_working_day_attendance_for_hr_approval(): void
+    {
+        $branch = $this->createBranch('BR-MANUAL-PAST', 'Past Manual Attendance Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-MANUAL-PAST',
+            'first_name' => 'Past',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $date = $this->lastWorkingDayBefore($branch, Carbon::today()->subDays(30));
+
+        $this->actingAs($branchHead)->post(route('admin.dtr.attendance.submit-manual'), [
+            'employee_profile_id' => $employee->id,
+            'attendance_date' => $date->toDateString(),
+            'time_in' => '08:05',
+            'time_out' => '17:10',
+            'reason' => 'Off-site work on a past working day',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $attendance = AttendanceLog::where('employee_profile_id', $employee->id)
+            ->whereDate('attendance_date', $date)
+            ->firstOrFail();
+        $this->assertSame('pending_system_admin', $attendance->override_status);
+        $this->assertSame('08:05:00', $attendance->corrected_time_in->format('H:i:s'));
+        $this->assertSame('17:10:00', $attendance->corrected_time_out->format('H:i:s'));
+
+        $this->actingAs($branchHead)
+            ->get(route('admin.attendance-management.index'))
+            ->assertOk()
+            ->assertSee($date->format('M d, Y'))
+            ->assertSee('Pending HR Review');
+
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect();
+
+        $approvedAttendance = $attendance->fresh();
+        $this->assertSame('approved', $approvedAttendance->override_status);
+        $this->assertSame('08:05:00', $approvedAttendance->am_in->format('H:i:s'));
+        $this->assertSame('17:10:00', $approvedAttendance->pm_out->format('H:i:s'));
     }
 
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void

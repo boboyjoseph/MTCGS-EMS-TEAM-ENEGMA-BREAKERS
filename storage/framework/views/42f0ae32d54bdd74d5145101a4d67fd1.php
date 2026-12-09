@@ -101,6 +101,7 @@ unset($__errorArgs, $__bag); ?>
                         <label for="attendance_date" class="form-label">Date</label>
                         <input id="attendance_date" type="date" name="attendance_date" class="form-control" value="<?php echo e(old('attendance_date', today()->toDateString())); ?>" max="<?php echo e(today()->toDateString()); ?>" data-availability-url="<?php echo e(route('admin.dtr.attendance.manual-availability')); ?>" required>
                         <small id="attendance-date-availability" class="d-block mt-1 text-muted" aria-live="polite">Checking calendar...</small>
+                        <small class="form-text text-muted">Past working days are allowed. Weekends, holidays, and future dates are unavailable.</small>
                         <?php $__errorArgs = ['attendance_date'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :

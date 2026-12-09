@@ -96,6 +96,7 @@
                         <label for="attendance_date" class="form-label">Date</label>
                         <input id="attendance_date" type="date" name="attendance_date" class="form-control" value="{{ old('attendance_date', today()->toDateString()) }}" max="{{ today()->toDateString() }}" data-availability-url="{{ route('admin.dtr.attendance.manual-availability') }}" required>
                         <small id="attendance-date-availability" class="d-block mt-1 text-muted" aria-live="polite">Checking calendar...</small>
+                        <small class="form-text text-muted">Past working days are allowed. Weekends, holidays, and future dates are unavailable.</small>
                         @error('attendance_date') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
                     </div>
                     <div class="col-md-2">

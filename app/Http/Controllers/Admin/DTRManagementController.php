@@ -605,13 +605,19 @@ class DTRManagementController
             $pendingAdjustments = AttendanceLog::query()
                 ->with('employeeProfile.branch')
                 ->whereHas('employeeProfile', fn ($query) => $query->where('branch_id', $branchId))
-                ->where('override_status', 'pending_branch')
+                ->whereIn('override_status', ['pending_branch', 'pending_system_admin'])
                 ->orderBy('attendance_date', 'desc')
                 ->orderByDesc('id')
                 ->paginate(20);
 
-            $pendingBranchCount = $pendingAdjustments->total();
-            $pendingSystemAdminCount = 0;
+            $pendingBranchCount = AttendanceLog::query()
+                ->whereHas('employeeProfile', fn ($query) => $query->where('branch_id', $branchId))
+                ->where('override_status', 'pending_branch')
+                ->count();
+            $pendingSystemAdminCount = AttendanceLog::query()
+                ->whereHas('employeeProfile', fn ($query) => $query->where('branch_id', $branchId))
+                ->where('override_status', 'pending_system_admin')
+                ->count();
         } elseif ($user->role === 'finance_officer') {
             $context = $this->manualAttendanceContext($user);
             $employee = $context['employee'];
