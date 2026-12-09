@@ -49,9 +49,10 @@
                                     <i class="fas fa-camera"></i>
                                 </span>
                             </label>
-                            <input type="file" name="profile_photo" id="profile_photo" class="visually-hidden" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" required>
+                            <input type="file" name="profile_photo" id="profile_photo" class="visually-hidden" accept="image/*" required>
                             <div class="small text-muted mt-2">Click the profile icon to upload a picture</div>
-                            <div class="small text-muted">JPG, PNG, WEBP, GIF, or BMP up to 5 MB.</div>
+                            <div class="small text-muted">Choose or take any image. It will be resized before upload.</div>
+                            <div id="profile-photo-status" class="small text-muted mt-1" aria-live="polite"></div>
                         </div>
                         @error('profile_photo')
                             <div class="text-danger small text-center mt-1">{{ $message }}</div>
@@ -635,10 +636,85 @@
     document.addEventListener('turbo:load', function () {
         const profilePhotoInput = document.getElementById('profile_photo');
         const profilePhotoForm = document.getElementById('profile-photo-form');
+        const profilePhotoStatus = document.getElementById('profile-photo-status');
 
-        profilePhotoInput?.addEventListener('change', function () {
-            if (this.files.length) {
-                profilePhotoForm?.submit();
+        profilePhotoInput?.addEventListener('change', async function () {
+            const originalFile = this.files?.[0];
+            if (!originalFile || !profilePhotoForm) return;
+
+            const maxUploadBytes = 700 * 1024;
+            const maxDimension = 1600;
+            let imageSource;
+            let objectUrl;
+
+            try {
+                profilePhotoInput.disabled = true;
+                if (profilePhotoStatus) profilePhotoStatus.textContent = 'Preparing photo for upload...';
+
+                if (typeof createImageBitmap === 'function') {
+                    try {
+                        imageSource = await createImageBitmap(originalFile, { imageOrientation: 'from-image' });
+                    } catch {
+                        imageSource = null;
+                    }
+                }
+
+                if (!imageSource) {
+                    objectUrl = URL.createObjectURL(originalFile);
+                    const image = new Image();
+                    image.src = objectUrl;
+                    await image.decode();
+                    imageSource = image;
+                }
+
+                const sourceWidth = imageSource.width || imageSource.naturalWidth;
+                const sourceHeight = imageSource.height || imageSource.naturalHeight;
+                if (!sourceWidth || !sourceHeight) throw new Error('This image could not be opened. Try a JPG or PNG photo.');
+
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                if (!context) throw new Error('Photo compression is unavailable in this browser.');
+
+                let scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+                let quality = 0.82;
+                let compressedBlob = null;
+
+                for (let attempt = 0; attempt < 8; attempt += 1) {
+                    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+                    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+                    context.clearRect(0, 0, canvas.width, canvas.height);
+                    context.drawImage(imageSource, 0, 0, canvas.width, canvas.height);
+                    compressedBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
+
+                    if (!compressedBlob) throw new Error('The photo could not be compressed. Try another image.');
+                    if (compressedBlob.size <= maxUploadBytes) break;
+
+                    if (quality > 0.5) quality -= 0.1;
+                    else scale *= 0.8;
+                }
+
+                if (!compressedBlob || compressedBlob.size > maxUploadBytes) {
+                    throw new Error('This photo is still too large after compression. Try a smaller picture.');
+                }
+
+                const compressedFile = new File(
+                    [compressedBlob],
+                    `${originalFile.name.replace(/\.[^.]+$/, '') || 'profile-photo'}.jpg`,
+                    { type: 'image/jpeg', lastModified: Date.now() }
+                );
+                const transfer = new DataTransfer();
+                transfer.items.add(compressedFile);
+                profilePhotoInput.files = transfer.files;
+                profilePhotoInput.disabled = false;
+                if (profilePhotoStatus) profilePhotoStatus.textContent = 'Uploading resized photo...';
+                HTMLFormElement.prototype.submit.call(profilePhotoForm);
+            } catch (error) {
+                profilePhotoInput.disabled = false;
+                if (profilePhotoStatus) profilePhotoStatus.textContent = '';
+                window.showAppToast(error.message || 'The photo could not be prepared for upload.', 'error');
+            } finally {
+                imageSource?.close?.();
+                if (objectUrl) URL.revokeObjectURL(objectUrl);
             }
         });
 
