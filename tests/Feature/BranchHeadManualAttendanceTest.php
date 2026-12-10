@@ -357,6 +357,79 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertSame('17:10:00', $approvedAttendance->pm_out->format('H:i:s'));
     }
 
+    public function test_branch_head_can_correct_rejected_manual_attendance_after_cutoff_and_resubmit_it(): void
+    {
+        $branch = $this->createBranch('BR-MANUAL-RETRY', 'Manual Retry Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-MANUAL-RETRY',
+            'first_name' => 'Retry',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $attendanceDate = $this->lastWorkingDayBefore($branch, Carbon::today()->subDays(30));
+        [$periodStart, $periodEnd] = DTR::cutoffPeriodFor($attendanceDate);
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $periodStart->toDateString(),
+            'period_end' => $periodEnd->toDateString(),
+            'status' => 'submitted',
+        ]);
+        $attendance = AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => $attendanceDate->toDateString(),
+            'status' => 'absent',
+            'verification_method' => 'branch_head_manual',
+            'override_status' => 'rejected',
+            'override_reason' => 'Time In did not match the work record',
+            'override_requested_by' => $branchHead->id,
+            'corrected_time_in' => $attendanceDate->copy()->setTime(8, 20),
+            'corrected_time_out' => $attendanceDate->copy()->setTime(17, 0),
+        ]);
+
+        $this->actingAs($branchHead)
+            ->getJson(route('admin.dtr.attendance.manual-availability', [
+                'date' => $attendanceDate->toDateString(),
+                'employee_profile_id' => $employee->id,
+            ]))
+            ->assertOk()
+            ->assertJsonPath('available', true)
+            ->assertJsonPath('message', 'This off-site request was rejected. Correct both times and resubmit it for HR approval.')
+            ->assertJsonPath('time_in', '08:20')
+            ->assertJsonPath('time_out', '17:00');
+
+        $this->actingAs($branchHead)
+            ->post(route('admin.dtr.attendance.submit-manual'), [
+                'employee_profile_id' => $employee->id,
+                'attendance_date' => $attendanceDate->toDateString(),
+                'time_in' => '08:00',
+                'time_out' => '17:10',
+                'reason' => 'Corrected from signed attendance sheet',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Rejected off-site attendance corrected and resubmitted for HR approval. The DTR was returned for review.');
+
+        $this->assertSame('rejected', $dtr->fresh()->status);
+        $this->assertStringContainsString('Corrected from signed attendance sheet', $dtr->fresh()->remarks);
+        $this->assertSame('pending_system_admin', $attendance->fresh()->override_status);
+        $this->assertSame('08:00:00', $attendance->fresh()->corrected_time_in->format('H:i:s'));
+        $this->assertSame('17:10:00', $attendance->fresh()->corrected_time_out->format('H:i:s'));
+        $this->assertNull($attendance->fresh()->am_in);
+        $this->assertNull($attendance->fresh()->pm_out);
+    }
+
     public function test_expired_submitted_dtr_locks_attendance_changes_and_recalculation(): void
     {
         $branch = $this->createBranch('BR-DTR-LOCKED', 'Locked DTR Branch');

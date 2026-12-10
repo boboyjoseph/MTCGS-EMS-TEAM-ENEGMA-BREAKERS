@@ -692,17 +692,55 @@ class DTRManagementController
             ]);
         }
 
-        if (DTR::attendancePeriodIsLocked($employee->id, $attendanceDate)) {
-            return back()->withInput()->with('error', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
-        }
-
         $attendance = AttendanceLog::forEmployeeProfile(
             $employee->id,
             $employee->user_id,
             $branchId
         )->whereDate('attendance_date', $attendanceDate)->first();
+        $isRejectedManualRetry = $this->canRetryRejectedBranchManualAttendance($user, $attendance);
+
+        if (DTR::attendancePeriodIsLocked($employee->id, $attendanceDate) && !$isRejectedManualRetry) {
+            return back()->withInput()->with('error', 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.');
+        }
 
         if ($attendance) {
+            if ($isRejectedManualRetry) {
+                $proposedTimeIn = !empty($validated['time_in'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_in'], config('app.timezone'))
+                    : $attendance->corrected_time_in;
+                $proposedTimeOut = !empty($validated['time_out'])
+                    ? Carbon::createFromFormat('Y-m-d H:i', $attendanceDate . ' ' . $validated['time_out'], config('app.timezone'))
+                    : $attendance->corrected_time_out;
+
+                if (!$proposedTimeIn || !$proposedTimeOut) {
+                    return back()->withInput()->with('error', 'Enter both corrected Time In and Time Out before resubmitting this rejected request.');
+                }
+                if (!$proposedTimeOut->gt($proposedTimeIn)) {
+                    return back()->withInput()->withErrors([
+                        'time_out' => 'Time Out must be later than Time In.',
+                    ]);
+                }
+
+                $attendance->update([
+                    'override_status' => 'pending_system_admin',
+                    'override_reason' => $validated['reason'],
+                    'corrected_time_in' => $proposedTimeIn,
+                    'corrected_pm_in' => null,
+                    'corrected_time_out' => $proposedTimeOut,
+                    'override_requested_by' => $user->id,
+                    'override_reviewed_by' => null,
+                    'override_reviewed_at' => null,
+                ]);
+                $this->reopenDtrForRejectedManualAttendance($attendance, $validated['reason']);
+                $this->notifyAttendanceSystemReviewers(
+                    $attendance,
+                    'Corrected off-site attendance needs HR review',
+                    'attendance_adjustment_pending_system'
+                );
+
+                return back()->with('success', 'Rejected off-site attendance corrected and resubmitted for HR approval. The DTR was returned for review.');
+            }
+
             $isPendingManual = in_array($attendance->override_status, ['pending_branch', 'pending_system_admin'], true)
                 && in_array($attendance->verification_method, ['branch_head_manual', 'finance_officer_manual'], true)
                 && $attendance->corrected_time_in;
@@ -873,8 +911,9 @@ class DTRManagementController
                 ->whereDate('attendance_date', $validated['date'])
                 ->first()
             : null;
+        $isRejectedManualRetry = $this->canRetryRejectedBranchManualAttendance($user, $attendance);
         $isLocked = $isWorkingDay && $employee
-            ? DTR::attendancePeriodIsLocked($employee->id, $validated['date'])
+            ? DTR::attendancePeriodIsLocked($employee->id, $validated['date']) && !$isRejectedManualRetry
             : false;
         $available = $isWorkingDay && !$isLocked;
         $timeIn = $attendance?->corrected_time_in ?? $attendance?->am_in;
@@ -883,9 +922,12 @@ class DTRManagementController
         return response()->json([
             'available' => $available,
             'message' => $available
-                ? ($attendance
+                ? ($isRejectedManualRetry
+                    ? 'This off-site request was rejected. Correct both times and resubmit it for HR approval.'
+                    : ($attendance
                     ? 'Working day. Existing attendance times loaded; any changes still need HR approval.'
                     : 'Working day. You can enter time-in and time-out.')
+                    )
                 : ($isLocked
                     ? 'This DTR cutoff was submitted and has ended. Attendance can no longer be changed.'
                     : 'Time-in/out is unavailable on weekends, holidays, and suspensions.'),
@@ -893,6 +935,53 @@ class DTRManagementController
             'time_in' => $timeIn?->format('H:i'),
             'time_out' => $timeOut?->format('H:i'),
         ]);
+    }
+
+    private function canRetryRejectedBranchManualAttendance(User $user, ?AttendanceLog $attendance): bool
+    {
+        if (!$user->isBranchAdmin()
+            || !$attendance
+            || $attendance->verification_method !== 'branch_head_manual'
+            || $attendance->override_status !== 'rejected') {
+            return false;
+        }
+
+        $dtr = DTR::query()
+            ->where('employee_profile_id', $attendance->employee_profile_id)
+            ->whereDate('period_start', '<=', $attendance->attendance_date)
+            ->whereDate('period_end', '>=', $attendance->attendance_date)
+            ->first();
+
+        return $dtr
+            && in_array($dtr->status, ['rejected', 'submitted', 'pending_system_admin', 'pending_finance_head'], true)
+            && !$dtr->payrollEntry()->exists();
+    }
+
+    private function reopenDtrForRejectedManualAttendance(AttendanceLog $attendance, string $reason): void
+    {
+        $dtr = DTR::query()
+            ->where('employee_profile_id', $attendance->employee_profile_id)
+            ->whereDate('period_start', '<=', $attendance->attendance_date)
+            ->whereDate('period_end', '>=', $attendance->attendance_date)
+            ->first();
+
+        if (!$dtr || !in_array($dtr->status, ['submitted', 'pending_system_admin', 'pending_finance_head'], true)) {
+            return;
+        }
+
+        $dtr->update([
+            'status' => 'rejected',
+            'remarks' => 'Returned for corrected off-site attendance: ' . $reason,
+            'approved_by' => null,
+            'approved_at' => null,
+        ]);
+
+        $dtr->employeeProfile?->user?->notify(new SystemNotification(
+            'DTR returned for correction',
+            'A rejected off-site attendance entry was corrected and resubmitted. Review it and resubmit this DTR after HR approves the attendance correction.',
+            'dtr_rejected',
+            route('employee.dtr.show', $dtr->id)
+        ));
     }
 
     private function manualAttendanceContext(User $user): array
