@@ -430,6 +430,85 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->assertNull($attendance->fresh()->pm_out);
     }
 
+    public function test_branch_head_can_correct_rejected_dtr_times_and_employee_can_resubmit_after_hr_approval(): void
+    {
+        $branch = $this->createBranch('BR-DTR-CORRECT-RESUBMIT', 'DTR Correct and Resubmit Branch');
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-DTR-CORRECT-RESUBMIT',
+            'first_name' => 'Corrected',
+            'last_name' => 'Employee',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        $attendanceDate = $this->lastWorkingDayBefore($branch, Carbon::today()->subDays(30));
+        [$periodStart, $periodEnd] = DTR::cutoffPeriodFor($attendanceDate);
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $periodStart->toDateString(),
+            'period_end' => $periodEnd->toDateString(),
+            'status' => 'rejected',
+            'remarks' => 'Correct the recorded Time In and Time Out.',
+        ]);
+        $attendance = AttendanceLog::create([
+            'employee_id' => $employeeUser->id,
+            'employee_profile_id' => $employee->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => $attendanceDate->toDateString(),
+            'am_in' => $attendanceDate->copy()->setTime(8, 30),
+            'pm_in' => $attendanceDate->copy()->setTime(13, 0),
+            'pm_out' => $attendanceDate->copy()->setTime(17, 0),
+            'late_minutes' => 30,
+            'status' => 'late',
+            'verification_method' => 'fingerprint',
+        ]);
+
+        $this->actingAs($branchHead)
+            ->post(route('admin.dtr.attendance.submit-manual'), [
+                'employee_profile_id' => $employee->id,
+                'attendance_date' => $attendanceDate->toDateString(),
+                'time_in' => '08:00',
+                'time_out' => '17:10',
+                'reason' => 'Correcting from the approved work attendance sheet',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Attendance correction submitted. Recorded times will change only after HR approval.');
+
+        $pendingCorrection = $attendance->fresh();
+        $this->assertSame('pending_system_admin', $pendingCorrection->override_status);
+        $this->assertSame('08:30:00', $pendingCorrection->am_in->format('H:i:s'));
+        $this->assertSame('08:00:00', $pendingCorrection->corrected_time_in->format('H:i:s'));
+        $this->assertSame('rejected', $dtr->fresh()->status);
+
+        $hr = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'hr',
+        ]);
+        $this->actingAs($hr)
+            ->post(route('admin.dtr.attendance.approve-adjustment', $attendance))
+            ->assertRedirect();
+
+        $this->assertSame('approved', $attendance->fresh()->override_status);
+        $this->assertSame('08:00:00', $attendance->fresh()->am_in->format('H:i:s'));
+        $this->assertSame('17:10:00', $attendance->fresh()->pm_out->format('H:i:s'));
+        $this->assertSame('rejected', $dtr->fresh()->status);
+
+        $this->actingAs($employeeUser)
+            ->get(route('employee.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSeeText('Resubmit for Approval')
+            ->assertSeeText('Correct the recorded Time In and Time Out.');
+    }
+
     public function test_expired_submitted_dtr_locks_attendance_changes_and_recalculation(): void
     {
         $branch = $this->createBranch('BR-DTR-LOCKED', 'Locked DTR Branch');
@@ -539,8 +618,8 @@ class BranchHeadManualAttendanceTest extends TestCase
         $this->actingAs($superAdmin)
             ->post(route('admin.dtr.reject', $dtr))
             ->assertRedirect()
-            ->assertSessionHas('error');
-        $this->assertSame('pending_system_admin', $dtr->fresh()->status);
+            ->assertSessionHas('success', 'DTR rejected and sent back to employee');
+        $this->assertSame('rejected', $dtr->fresh()->status);
     }
 
     public function test_branch_head_cannot_submit_attendance_for_another_branch(): void

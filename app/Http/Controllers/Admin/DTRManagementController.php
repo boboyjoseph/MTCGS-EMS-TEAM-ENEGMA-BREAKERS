@@ -1205,15 +1205,21 @@ class DTRManagementController
 
         $dtr = DTR::findOrFail($dtrId);
 
-        if ($dtr->isLockedForAttendanceChanges()) {
-            return redirect()->back()->with('error', 'This submitted DTR cutoff has ended and is locked from further changes.');
-        }
-
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
             if (!$branchId || !$dtr->employeeProfile || $dtr->employeeProfile->branch_id !== $branchId) {
                 return redirect()->back()->with('error', 'You can only reject DTRs from your branch.');
             }
+
+            if ($dtr->status !== 'submitted') {
+                return redirect()->back()->with('error', 'Only DTRs awaiting Branch Head review can be returned for correction.');
+            }
+        } elseif ($dtr->status !== 'pending_system_admin') {
+            return redirect()->back()->with('error', 'Only DTRs awaiting System Administrator review can be returned for correction.');
+        }
+
+        if ($dtr->payrollEntry()->exists()) {
+            return redirect()->back()->with('error', 'This DTR already has a payroll entry and cannot be returned for correction.');
         }
 
         // Keep the rejection visible to the employee until they resubmit.
