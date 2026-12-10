@@ -496,7 +496,23 @@ class DashboardController extends Controller
     {
         $validated = $request->validateWithBag('updatePassword', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', 'min:8'],
+            'password' => [
+                'required',
+                'confirmed',
+                'min:8',
+                function ($attribute, $value, $fail) {
+                    $characterGroups = [
+                        preg_match('/[a-z]/', $value),
+                        preg_match('/[A-Z]/', $value),
+                        preg_match('/[0-9]/', $value),
+                        preg_match('/[^A-Za-z0-9]/', $value),
+                    ];
+
+                    if (count(array_filter($characterGroups)) < 3) {
+                        $fail('Use at least three character types: lowercase, uppercase, numbers, or symbols.');
+                    }
+                },
+            ],
         ]);
 
         $request->user()->update([

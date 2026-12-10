@@ -519,7 +519,7 @@
                             @error('password', 'updatePassword')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
-                            <small class="text-muted">Use at least 8 characters.</small>
+                            <small class="text-muted">Use at least 8 characters and 3 of 4 character types.</small>
                             <div class="mt-2" aria-live="polite">
                                 <div class="password-strength-track" id="password-strength-meter" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-valuetext="Very Weak">
                                     <span class="password-strength-segment"></span>
@@ -603,6 +603,7 @@
                                        name="password_confirmation" required minlength="8" autocomplete="new-password">
                                 <button type="button" class="btn btn-outline-secondary toggle-password" data-target="password_confirmation" aria-label="Show password confirmation" title="Show password"><i class="fas fa-eye"></i></button>
                             </div>
+                            <small class="d-block mt-1" id="password-confirmation-feedback" aria-live="polite"></small>
                         </div>
                         <button type="submit" class="btn btn-primary w-100">
                             <i class="fas fa-save me-2"></i>Save New Password
@@ -854,9 +855,12 @@
             'Use a mix of character types and 8+ characters.',
             'Use a mix of character types and 8+ characters.',
             'Add more length and character types for a stronger password.',
-            'Good strength. A longer password can make it stronger.',
+            'Strong password. You can save this password.',
             'Strong password. Keep it private and do not reuse it.'
         ];
+        const passwordForm = newPasswordField?.form;
+        const confirmationFeedback = document.getElementById('password-confirmation-feedback');
+        let passwordStrengthLevel = 0;
 
         const updatePasswordStrength = () => {
             if (!newPasswordField || !strengthMeter || !strengthLabel) return;
@@ -865,8 +869,9 @@
                 .filter((pattern) => pattern.test(value)).length;
             let level = value.length ? 1 : 0;
             if (value.length >= 8 && categories >= 2) level = 2;
-            if (value.length >= 12 && categories >= 3) level = 3;
+            if (value.length >= 8 && categories >= 3) level = 3;
             if (value.length >= 16 && categories === 4) level = 4;
+            passwordStrengthLevel = level;
 
             strengthLabel.textContent = strengthLabels[level];
             strengthLabel.style.color = strengthColors[level];
@@ -878,8 +883,37 @@
             });
         };
 
-        newPasswordField?.addEventListener('input', updatePasswordStrength);
+        const updatePasswordConfirmation = () => {
+            if (!newPasswordField || !confirmationField || !confirmationFeedback) return false;
+            const hasConfirmation = confirmationField.value.length > 0;
+            const matches = hasConfirmation && confirmationField.value === newPasswordField.value;
+            confirmationField.classList.toggle('is-valid', matches);
+            confirmationField.classList.toggle('is-invalid', hasConfirmation && !matches);
+            confirmationFeedback.textContent = !hasConfirmation ? '' : (matches ? 'Passwords match.' : 'Passwords do not match.');
+            confirmationFeedback.classList.toggle('text-success', matches);
+            confirmationFeedback.classList.toggle('text-danger', hasConfirmation && !matches);
+            return matches;
+        };
+
+        newPasswordField?.addEventListener('input', () => {
+            updatePasswordStrength();
+            if (confirmationField?.value) updatePasswordConfirmation();
+        });
+        confirmationField?.addEventListener('input', updatePasswordConfirmation);
         updatePasswordStrength();
+
+        passwordForm?.addEventListener('submit', (event) => {
+            if (passwordStrengthLevel < 3) {
+                event.preventDefault();
+                if (strengthHint) strengthHint.textContent = 'Use at least 8 characters and 3 of 4 character types to save.';
+                newPasswordField?.focus();
+                return;
+            }
+            if (!updatePasswordConfirmation()) {
+                event.preventDefault();
+                confirmationField?.focus();
+            }
+        });
 
         const updatePasswordLength = () => {
             if (!lengthSlider || !lengthValue) return;
@@ -914,8 +948,8 @@
                     .filter((character) => !excludeSimilar || !excludedSimilar.has(character))
                     .filter((character) => !excludeAmbiguous || !excludedAmbiguous.has(character)));
 
-            if (!selectedGroups.length) {
-                generatorFeedback.textContent = 'Select at least one character type.';
+            if (selectedGroups.length < 3) {
+                generatorFeedback.textContent = 'Select at least three character types for a strong password.';
                 return;
             }
             if (selectedGroups.some((group) => !group.length)) {
