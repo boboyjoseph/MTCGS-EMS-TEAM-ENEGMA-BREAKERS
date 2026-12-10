@@ -520,6 +520,81 @@
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                             <small class="text-muted">Use at least 8 characters.</small>
+                            <div class="mt-2" aria-live="polite">
+                                <div class="password-strength-track" id="password-strength-meter" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-valuetext="Very Weak">
+                                    <span class="password-strength-segment"></span>
+                                    <span class="password-strength-segment"></span>
+                                    <span class="password-strength-segment"></span>
+                                    <span class="password-strength-segment"></span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-1">
+                                    <strong id="password-strength-label" class="small text-danger">Very Weak</strong>
+                                    <small id="password-strength-hint" class="text-muted">Use a mix of character types and 8+ characters.</small>
+                                </div>
+                            </div>
+                            <div class="password-generator mt-3 p-3 border rounded-2">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <strong>Generate a strong password</strong>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="generate-password">
+                                        <i class="fas fa-wand-magic-sparkles me-1" aria-hidden="true"></i>Generate
+                                    </button>
+                                </div>
+                                <div class="row g-2 small">
+                                    <div class="col-6 col-md-3">
+                                        <label class="form-check">
+                                            <input class="form-check-input password-character-option" type="checkbox" data-character-group="lowercase" checked>
+                                            <span class="form-check-label">Include Lowercase Characters</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. abcdef)</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label class="form-check">
+                                            <input class="form-check-input password-character-option" type="checkbox" data-character-group="uppercase" checked>
+                                            <span class="form-check-label">Include Uppercase Characters</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. ABCDEF)</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label class="form-check">
+                                            <input class="form-check-input password-character-option" type="checkbox" data-character-group="numbers" checked>
+                                            <span class="form-check-label">Include Numbers</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. 123456)</span>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <label class="form-check">
+                                            <input class="form-check-input password-character-option" type="checkbox" data-character-group="symbols" checked>
+                                            <span class="form-check-label">Include Symbols</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. *@#+%)</span>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <label class="form-check">
+                                            <input class="form-check-input" id="exclude-similar-characters" type="checkbox" checked>
+                                            <span class="form-check-label">Exclude Similar Characters</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. o, 0, i, l, 1)</span>
+                                    </div>
+                                    <div class="col-6 col-md-4">
+                                        <label class="form-check">
+                                            <input class="form-check-input" id="exclude-ambiguous-characters" type="checkbox">
+                                            <span class="form-check-label">Exclude Ambiguous Characters</span>
+                                        </label>
+                                        <span class="text-muted">(e.g. ~, ;, :, ., &#123;&#125;, &lt;&gt;, [])</span>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label for="password-length" class="form-label mb-1">Password Length: <strong id="password-length-value">16</strong></label>
+                                        <input class="form-range" type="range" id="password-length" min="8" max="22" value="16" aria-valuetext="16 characters">
+                                        <div class="d-flex justify-content-between text-muted"><span>8</span><span>22</span></div>
+                                        <div class="btn-group btn-group-sm mt-1" role="group" aria-label="Password length presets">
+                                            <button type="button" class="btn btn-outline-secondary password-length-preset" data-length="8">8</button>
+                                            <button type="button" class="btn btn-outline-secondary password-length-preset" data-length="16">16</button>
+                                            <button type="button" class="btn btn-outline-secondary password-length-preset" data-length="22">22</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <small class="text-danger d-block mt-2" id="password-generator-feedback" role="status"></small>
+                            </div>
                         </div>
                         <div class="mb-3">
                             <label for="password_confirmation" class="form-label">Confirm New Password</label>
@@ -550,6 +625,25 @@
     cursor: crosshair;
     touch-action: none;
 }
+
+.password-strength-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+}
+.password-strength-segment {
+    height: 7px;
+    border-radius: 4px;
+    background: #e5e7eb;
+}
+.password-strength-segment:nth-child(1).is-active { background: #dc3545; }
+.password-strength-segment:nth-child(2).is-active { background: #f0ad4e; }
+.password-strength-segment:nth-child(3).is-active { background: #84b547; }
+.password-strength-segment:nth-child(4).is-active { background: #198754; }
+.password-generator { background: #faf9fc; }
+.password-generator .form-check { min-height: 1.25rem; margin-bottom: 0.1rem; }
+.password-generator .form-check-label { line-height: 1.3; }
+.password-generator .form-range { margin-bottom: 0; }
 
 @media print {
     .btn, .card-header, .menu-toggle, .top-navbar {
@@ -743,6 +837,119 @@
                 button.title = showing ? 'Show password' : 'Hide password';
                 button.setAttribute('aria-label', button.title);
             });
+        });
+
+        const newPasswordField = document.getElementById('password');
+        const confirmationField = document.getElementById('password_confirmation');
+        const strengthMeter = document.getElementById('password-strength-meter');
+        const strengthLabel = document.getElementById('password-strength-label');
+        const strengthHint = document.getElementById('password-strength-hint');
+        const strengthSegments = strengthMeter?.querySelectorAll('.password-strength-segment');
+        const lengthSlider = document.getElementById('password-length');
+        const lengthValue = document.getElementById('password-length-value');
+        const generatorFeedback = document.getElementById('password-generator-feedback');
+        const strengthLabels = ['Very Weak', 'Very Weak', 'Weak', 'Strong', 'Very Strong'];
+        const strengthColors = ['#dc3545', '#dc3545', '#b77900', '#548b16', '#198754'];
+        const strengthHints = [
+            'Use a mix of character types and 8+ characters.',
+            'Use a mix of character types and 8+ characters.',
+            'Add more length and character types for a stronger password.',
+            'Good strength. A longer password can make it stronger.',
+            'Strong password. Keep it private and do not reuse it.'
+        ];
+
+        const updatePasswordStrength = () => {
+            if (!newPasswordField || !strengthMeter || !strengthLabel) return;
+            const value = newPasswordField.value;
+            const categories = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/]
+                .filter((pattern) => pattern.test(value)).length;
+            let level = value.length ? 1 : 0;
+            if (value.length >= 8 && categories >= 2) level = 2;
+            if (value.length >= 12 && categories >= 3) level = 3;
+            if (value.length >= 16 && categories === 4) level = 4;
+
+            strengthLabel.textContent = strengthLabels[level];
+            strengthLabel.style.color = strengthColors[level];
+            strengthMeter.setAttribute('aria-valuenow', String(level));
+            strengthMeter.setAttribute('aria-valuetext', strengthLabels[level]);
+            if (strengthHint) strengthHint.textContent = strengthHints[level];
+            strengthSegments?.forEach((segment, index) => {
+                segment.classList.toggle('is-active', index < level);
+            });
+        };
+
+        newPasswordField?.addEventListener('input', updatePasswordStrength);
+        updatePasswordStrength();
+
+        const updatePasswordLength = () => {
+            if (!lengthSlider || !lengthValue) return;
+            lengthValue.textContent = lengthSlider.value;
+            lengthSlider.setAttribute('aria-valuetext', `${lengthSlider.value} characters`);
+        };
+        lengthSlider?.addEventListener('input', updatePasswordLength);
+        document.querySelectorAll('.password-length-preset').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (!lengthSlider) return;
+                lengthSlider.value = button.dataset.length;
+                updatePasswordLength();
+            });
+        });
+
+        document.getElementById('generate-password')?.addEventListener('click', () => {
+            if (!newPasswordField || !confirmationField || !generatorFeedback || !lengthSlider) return;
+            generatorFeedback.textContent = '';
+
+            const characterSets = {
+                lowercase: 'abcdefghijklmnopqrstuvwxyz',
+                uppercase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+                numbers: '0123456789',
+                symbols: '!@#$%^&*()-_=+[]{};:,.<>?'
+            };
+            const excludedSimilar = new Set('il1Lo0O');
+            const excludedAmbiguous = new Set(['~', ';', ':', '.', ',', '{', '}', '<', '>', '[', ']', '(', ')', '/', '\\', "'", '"', '`', '|']);
+            const excludeSimilar = document.getElementById('exclude-similar-characters')?.checked;
+            const excludeAmbiguous = document.getElementById('exclude-ambiguous-characters')?.checked;
+            const selectedGroups = Array.from(document.querySelectorAll('.password-character-option:checked'))
+                .map((option) => Array.from(characterSets[option.dataset.characterGroup] || '')
+                    .filter((character) => !excludeSimilar || !excludedSimilar.has(character))
+                    .filter((character) => !excludeAmbiguous || !excludedAmbiguous.has(character)));
+
+            if (!selectedGroups.length) {
+                generatorFeedback.textContent = 'Select at least one character type.';
+                return;
+            }
+            if (selectedGroups.some((group) => !group.length)) {
+                generatorFeedback.textContent = 'Those exclusions remove a selected character type. Change the exclusions and try again.';
+                return;
+            }
+            if (!window.crypto?.getRandomValues) {
+                generatorFeedback.textContent = 'Secure password generation is not available in this browser.';
+                return;
+            }
+
+            const randomIndex = (maximum) => {
+                const range = 0x100000000;
+                const limit = Math.floor(range / maximum) * maximum;
+                const buffer = new Uint32Array(1);
+                do { window.crypto.getRandomValues(buffer); } while (buffer[0] >= limit);
+                return buffer[0] % maximum;
+            };
+            const passwordCharacters = selectedGroups.map((group) => group[randomIndex(group.length)]);
+            const allCharacters = selectedGroups.flat();
+            const passwordLength = Number(lengthSlider.value);
+            while (passwordCharacters.length < passwordLength) {
+                passwordCharacters.push(allCharacters[randomIndex(allCharacters.length)]);
+            }
+            for (let index = passwordCharacters.length - 1; index > 0; index--) {
+                const swapIndex = randomIndex(index + 1);
+                [passwordCharacters[index], passwordCharacters[swapIndex]] = [passwordCharacters[swapIndex], passwordCharacters[index]];
+            }
+
+            const generatedPassword = passwordCharacters.join('');
+            newPasswordField.value = generatedPassword;
+            confirmationField.value = generatedPassword;
+            newPasswordField.dispatchEvent(new Event('input', { bubbles: true }));
+            generatorFeedback.textContent = `Generated ${passwordLength}-character password and filled both password fields.`;
         });
 
         const passwordToggle = document.getElementById('quick-change-password');
