@@ -771,6 +771,27 @@
             .table-hide-mobile { display: none; }
             .table-responsive { font-size: 0.85rem; }
         }
+        .demo-tour-card {
+            position: fixed;
+            right: 1rem;
+            bottom: 1rem;
+            z-index: 2100;
+            width: min(440px, calc(100vw - 2rem));
+            padding: 1rem 1.1rem;
+            border: 1px solid var(--border-color);
+            border-top: 4px solid #0f9f9a;
+            border-radius: 8px;
+            background: var(--card-bg);
+            color: var(--text-color);
+            box-shadow: 0 14px 40px rgba(20, 15, 30, 0.28);
+        }
+        .demo-tour-card h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+        .demo-tour-card p { margin: 0; color: var(--muted-color); }
+        .demo-tour-card .demo-tour-actions { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
+        .demo-tour-focus { outline: 3px solid #f59e0b !important; outline-offset: 3px; border-radius: 6px; }
+        @media (max-width: 576px) {
+            .demo-tour-card { right: 0.75rem; bottom: 0.75rem; width: calc(100vw - 1.5rem); }
+        }
     </style>
     @stack('styles')
 </head>
@@ -1082,6 +1103,9 @@
             @endif
         </div>
         <div class="navbar-actions">
+            <button id="startSystemDemo" class="btn btn-outline-primary btn-sm" type="button" title="Start the guided system demo" aria-label="Start the guided system demo">
+                <i class="fas fa-play" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">System Demo</span>
+            </button>
             @php
                 $headerNotifications = Auth::user()->notifications()->latest()->limit(5)->get();
                 $unreadNotificationCount = Auth::user()->unreadNotifications()->count();
@@ -1627,6 +1651,93 @@
         };
     </script>
     @stack('scripts')
+    <script>
+        (() => {
+            const setupSystemDemo = () => {
+                const trigger = document.getElementById('startSystemDemo');
+                const navigation = document.querySelector('.sidebar-nav');
+                if (!trigger || !navigation || trigger.dataset.demoBound === 'true') return;
+                trigger.dataset.demoBound = 'true';
+
+                const links = Array.from(navigation.querySelectorAll('a.nav-link'));
+                const findLink = (matches) => links.find((link) => {
+                    const path = new URL(link.href, window.location.href).pathname.replace(/\/$/, '');
+                    return matches(path, link);
+                });
+                const stepDefinitions = [
+                    { target: document.querySelector('.sidebar-header'), title: 'Your workspace', text: 'Your signed-in role and working branch determine which tools and records are available.' },
+                    { target: findLink((path) => path === '/dashboard'), title: 'Dashboard', text: 'Start here for the summaries and pending work available to your account.' },
+                    { target: findLink((path) => path.includes('/employees')), title: 'Employee records', text: 'Use the employee area to view or manage staff records allowed by your role.' },
+                    { target: findLink((path) => path.includes('attendance-management') || path.endsWith('/dtr')), title: 'Attendance and DTR', text: 'Review attendance activity and daily time records. Available pages vary by role.' },
+                    { target: findLink((path) => path === '/leave'), title: 'Leave', text: 'File or review leave requests and follow their approval status.' },
+                    { target: findLink((path) => path.includes('/payroll')), title: 'Payroll', text: 'Open payroll processing and review tasks available to your account.' },
+                    { target: findLink((path) => path.includes('/calendar')), title: 'Calendar', text: 'Review calendar events and scheduled activities.' },
+                    { target: document.getElementById('profileMenuToggle'), title: 'Account menu', text: 'Open your profile or sign out from this menu.' }
+                ].filter((step) => step.target);
+
+                if (!stepDefinitions.length) return;
+
+                let activeIndex = 0;
+                let activeTarget = null;
+                let card = null;
+
+                const closeTour = () => {
+                    activeTarget?.classList.remove('demo-tour-focus');
+                    card?.remove();
+                    card = null;
+                    document.removeEventListener('keydown', onKeyDown);
+                    trigger.focus();
+                };
+
+                const onKeyDown = (event) => {
+                    if (event.key === 'Escape' && card) closeTour();
+                };
+
+                const renderStep = () => {
+                    const step = stepDefinitions[activeIndex];
+                    activeTarget?.classList.remove('demo-tour-focus');
+                    activeTarget = step.target;
+                    const submenu = activeTarget.closest('details.sidebar-submenu');
+                    if (submenu) submenu.open = true;
+                    activeTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    activeTarget.classList.add('demo-tour-focus');
+
+                    card.querySelector('[data-demo-progress]').textContent = `Step ${activeIndex + 1} of ${stepDefinitions.length}`;
+                    card.querySelector('h2').textContent = step.title;
+                    card.querySelector('[data-demo-description]').textContent = step.text;
+                    card.querySelector('[data-demo-back]').disabled = activeIndex === 0;
+                    card.querySelector('[data-demo-next]').textContent = activeIndex === stepDefinitions.length - 1 ? 'Finish' : 'Next';
+                };
+
+                const startTour = () => {
+                    if (card) return;
+                    card = document.createElement('section');
+                    card.className = 'demo-tour-card';
+                    card.setAttribute('role', 'dialog');
+                    card.setAttribute('aria-label', 'Guided system demo');
+                    card.innerHTML = '<div data-demo-progress class="small fw-semibold text-uppercase mb-2"></div><h2></h2><p data-demo-description></p><div class="demo-tour-actions"><button type="button" class="btn btn-outline-secondary btn-sm" data-demo-back>Back</button><div class="d-flex gap-2"><button type="button" class="btn btn-link btn-sm" data-demo-exit>Exit</button><button type="button" class="btn btn-primary btn-sm" data-demo-next>Next</button></div></div>';
+                    document.body.appendChild(card);
+                    activeIndex = 0;
+                    card.querySelector('[data-demo-back]').addEventListener('click', () => {
+                        if (activeIndex > 0) { activeIndex -= 1; renderStep(); }
+                    });
+                    card.querySelector('[data-demo-next]').addEventListener('click', () => {
+                        if (activeIndex === stepDefinitions.length - 1) closeTour();
+                        else { activeIndex += 1; renderStep(); }
+                    });
+                    card.querySelector('[data-demo-exit]').addEventListener('click', closeTour);
+                    document.addEventListener('keydown', onKeyDown);
+                    renderStep();
+                    card.querySelector('[data-demo-next]').focus();
+                };
+
+                trigger.addEventListener('click', startTour);
+            };
+
+            setupSystemDemo();
+            document.addEventListener('turbo:load', setupSystemDemo);
+        })();
+    </script>
     <script>
         document.querySelectorAll('.dashboard-hero .welcome-title').forEach((heading) => {
             window.setTimeout(() => {

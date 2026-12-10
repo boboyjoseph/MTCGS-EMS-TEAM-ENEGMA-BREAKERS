@@ -50,6 +50,7 @@ class DashboardPendingLeaveTest extends TestCase
         $response = $this->actingAs($user)->get('/dashboard');
 
         $response->assertOk();
+        $response->assertSee('id="startSystemDemo"', false);
         $response->assertViewHas('pendingLeaves', 1);
     }
 
