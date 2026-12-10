@@ -43,9 +43,8 @@
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
                 <div>
-                    <h2 class="mb-1 fw-bold welcome-title"><i class="fas fa-chart-line me-2"></i>Dashboard</h2>
+                    <h2 class="mb-1 fw-bold welcome-title"><i class="fas fa-chart-line me-2"></i><?php echo e(now()->hour < 12 ? 'Good morning' : (now()->hour < 18 ? 'Good afternoon' : 'Good evening')); ?>, <?php echo e(Auth::user()->name); ?>!</h2>
                     <p class="mt-2 mb-0 opacity-90">
-                        <?php echo e(now()->hour < 12 ? 'Good morning' : (now()->hour < 18 ? 'Good afternoon' : 'Good evening')); ?>!
                         <i class="fas fa-building me-1"></i> <?php echo e($branchName ?? 'N/A'); ?> Branch
                     </p>
                 </div>
