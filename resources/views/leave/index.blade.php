@@ -242,7 +242,7 @@
                                     <a href="{{ route('leave.reject', $leave->id) }}" class="btn btn-sm btn-outline-danger" title="Reject leave request">
                                         <i class="fas fa-times"></i> Reject
                                     </a>
-                                @elseif(Auth::user()->admin_type === 'super_admin' && in_array($leave->status, ['pending', 'pending_system_admin'], true))
+                                @elseif(Auth::user()->isSuperAdmin() && in_array($leave->status, ['pending', 'pending_system_admin'], true))
                                     <a href="{{ route('leave.approve', $leave->id) }}" class="btn btn-sm btn-success" title="Approve leave request">
                                         <i class="fas fa-check"></i> Final Approve
                                     </a>

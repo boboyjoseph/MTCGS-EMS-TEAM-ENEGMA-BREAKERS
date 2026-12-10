@@ -1315,7 +1315,7 @@ class LeaveController extends Controller
         
         $leave = LeaveRequest::with('employeeProfile')->findOrFail($id);
 
-        if ($this->isBranchHeadLeave($leave) && $user->admin_type !== 'super_admin') {
+        if ($this->isBranchHeadLeave($leave) && !$user->isSuperAdmin()) {
             return back()->with('error', 'Only the System Administrator can approve a Branch Head leave.');
         }
         
@@ -1342,7 +1342,7 @@ class LeaveController extends Controller
             return back()->with('success', 'Leave approved by Branch Head and forwarded to the System Administrator.');
         }
 
-        if ($user->admin_type !== 'super_admin' || !in_array($leave->status, ['pending', 'pending_system_admin'], true)) {
+        if (!$user->isSuperAdmin() || !in_array($leave->status, ['pending', 'pending_system_admin'], true)) {
             return back()->with('error', 'This leave is not ready for System Administrator approval.');
         }
 
@@ -1405,7 +1405,7 @@ class LeaveController extends Controller
         
         $leave = LeaveRequest::with('employeeProfile')->findOrFail($id);
 
-        if ($this->isBranchHeadLeave($leave) && $user->admin_type !== 'super_admin') {
+        if ($this->isBranchHeadLeave($leave) && !$user->isSuperAdmin()) {
             return back()->with('error', 'Only the System Administrator can reject a Branch Head leave.');
         }
         
@@ -1476,7 +1476,7 @@ class LeaveController extends Controller
     {
         User::where('role', 'admin')
             ->where(function ($query) {
-                $query->where('admin_type', 'super_admin')->orWhereNull('admin_type');
+                $query->whereIn('admin_type', ['super_admin', 'hr'])->orWhereNull('admin_type');
             })
             ->where('is_active', true)
             ->get()
