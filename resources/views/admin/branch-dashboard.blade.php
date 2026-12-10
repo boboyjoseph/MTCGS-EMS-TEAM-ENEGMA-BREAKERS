@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Branch Admin Dashboard')
+@section('title', 'Dashboard')
 
 @section('content')
 <div class="container-fluid dashboard-shell p-0">
@@ -10,8 +10,9 @@
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
                 <div>
-                    <h2 class="mb-1 fw-bold welcome-title">Welcome, Branch Administrator!</h2>
+                    <h2 class="mb-1 fw-bold welcome-title">Dashboard</h2>
                     <p class="mt-2 mb-0 opacity-90">
+                        {{ now()->hour < 12 ? 'Good morning' : (now()->hour < 18 ? 'Good afternoon' : 'Good evening') }}!
                         Managing: <strong>{{ $branchName ?? 'N/A' }}</strong> Branch
                     </p>
                 </div>
