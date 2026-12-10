@@ -167,13 +167,18 @@
     </div>
 
     <!-- Action Buttons -->
-    <?php if($dtr->status === 'draft'): ?>
+    <?php if($dtr->canSubmit()): ?>
         <div class="row mb-4">
             <div class="col-12">
+                <?php if($dtr->status === 'rejected'): ?>
+                    <div class="alert alert-warning mb-3">
+                        This DTR was returned for correction. Review the remarks and update any incorrect attendance before resubmitting.
+                    </div>
+                <?php endif; ?>
                 <form action="<?php echo e(route('employee.dtr.submit', $dtr->id)); ?>" method="POST" style="display: inline;">
                     <?php echo csrf_field(); ?>
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Are you sure you want to submit this DTR for approval?')">
-                        <i class="fas fa-check"></i> Submit for Approval
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Are you sure you want to <?php echo e($dtr->status === 'rejected' ? 'resubmit' : 'submit'); ?> this DTR for approval?')">
+                        <i class="fas fa-check"></i> <?php echo e($dtr->status === 'rejected' ? 'Resubmit' : 'Submit'); ?> for Approval
                     </button>
                 </form>
             </div>

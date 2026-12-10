@@ -168,13 +168,18 @@
     </div>
 
     <!-- Action Buttons -->
-    @if ($dtr->status === 'draft')
+    @if ($dtr->canSubmit())
         <div class="row mb-4">
             <div class="col-12">
+                @if ($dtr->status === 'rejected')
+                    <div class="alert alert-warning mb-3">
+                        This DTR was returned for correction. Review the remarks and update any incorrect attendance before resubmitting.
+                    </div>
+                @endif
                 <form action="{{ route('employee.dtr.submit', $dtr->id) }}" method="POST" style="display: inline;">
                     @csrf
-                    <button type="submit" class="btn btn-success" onclick="return confirm('Are you sure you want to submit this DTR for approval?')">
-                        <i class="fas fa-check"></i> Submit for Approval
+                    <button type="submit" class="btn btn-success" onclick="return confirm('Are you sure you want to {{ $dtr->status === 'rejected' ? 'resubmit' : 'submit' }} this DTR for approval?')">
+                        <i class="fas fa-check"></i> {{ $dtr->status === 'rejected' ? 'Resubmit' : 'Submit' }} for Approval
                     </button>
                 </form>
             </div>

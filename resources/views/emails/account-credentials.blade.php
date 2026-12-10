@@ -107,7 +107,7 @@
 
         <p><strong>How to Login:</strong></p>
         <ol>
-            <li>Visit the MTCGS-EMS login page</li>
+            <li>Visit the <a href="{{ route('login') }}">MTCGS-EMS login page</a> ({{ route('login') }})</li>
             <li>Select your branch ({{ $user->branch->branch_name ?? 'N/A' }})</li>
             <li>Enter your email and the password above</li>
             <li>Click "Login"</li>

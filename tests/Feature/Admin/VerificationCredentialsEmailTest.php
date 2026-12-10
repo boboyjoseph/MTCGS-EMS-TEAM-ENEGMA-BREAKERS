@@ -42,7 +42,8 @@ class VerificationCredentialsEmailTest extends TestCase
         $this->assertNull($user->pending_password);
         Mail::assertSent(AccountCredentials::class, function (AccountCredentials $mail) use ($password, $user) {
             return $mail->password === $password
-                && $mail->hasTo($user->email);
+                && $mail->hasTo($user->email)
+                && str_contains($mail->render(), route('login'));
         });
     }
 

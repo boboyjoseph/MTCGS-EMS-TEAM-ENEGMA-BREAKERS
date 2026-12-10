@@ -1127,9 +1127,9 @@ class DTRManagementController
             }
         }
 
-        // Reset DTR to draft status for employee to resubmit
+        // Keep the rejection visible to the employee until they resubmit.
         $dtr->update([
-            'status' => 'draft',
+            'status' => 'rejected',
             'remarks' => request('remarks') ?? 'Rejected by administrator'
         ]);
 

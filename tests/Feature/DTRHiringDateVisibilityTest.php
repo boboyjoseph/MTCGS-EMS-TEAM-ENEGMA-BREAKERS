@@ -15,6 +15,110 @@ class DTRHiringDateVisibilityTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_employee_can_review_and_resubmit_a_rejected_dtr(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-DTR-RESUBMIT',
+            'branch_name' => 'DTR Resubmit Branch',
+            'address' => 'DTR Resubmit Address',
+        ]);
+        $employeeUser = User::factory()->create([
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+        ]);
+        $employee = EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-DTR-RESUBMIT',
+            'first_name' => 'DTR',
+            'last_name' => 'Resubmit',
+            'position' => 'Staff',
+            'date_hired' => '2020-01-01',
+        ]);
+        [$periodStart, $periodEnd] = DTR::cutoffPeriodFor(now());
+        $remarks = 'Please correct the late time-in.';
+        $dtr = DTR::create([
+            'employee_profile_id' => $employee->id,
+            'period_start' => $periodStart,
+            'period_end' => $periodEnd,
+            'status' => 'submitted',
+        ]);
+        $superAdmin = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+        ]);
+
+        $this->actingAs($superAdmin)
+            ->post(route('admin.dtr.reject', $dtr), ['remarks' => $remarks])
+            ->assertRedirect();
+
+        $this->assertSame('rejected', $dtr->fresh()->status);
+        $this->assertSame($remarks, $dtr->fresh()->remarks);
+
+        $this->actingAs($employeeUser)
+            ->get(route('employee.dtr.show', $dtr))
+            ->assertOk()
+            ->assertSeeText('This DTR was returned for correction')
+            ->assertSeeText($remarks)
+            ->assertSeeText('Resubmit for Approval');
+
+        $dtr = $dtr->fresh();
+        $dtr->submit();
+
+        $this->assertSame('submitted', $dtr->fresh()->status);
+        $this->assertNull($dtr->fresh()->remarks);
+    }
+
+    public function test_branch_head_can_request_adjustment_for_their_own_late_time_in(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-BH-LATE-ADJUST',
+            'branch_name' => 'Branch Head Late Adjustment Branch',
+            'address' => 'Branch Head Late Adjustment Address',
+        ]);
+        $branchHead = User::factory()->create([
+            'role' => 'branch_head',
+            'branch_id' => $branch->id,
+        ]);
+        $employeeProfile = EmployeeProfile::create([
+            'user_id' => $branchHead->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'BH-LATE-ADJUST',
+            'first_name' => 'Branch',
+            'last_name' => 'Head',
+            'position' => 'Branch Head',
+            'date_hired' => '2020-01-01',
+        ]);
+        $attendanceDate = now()->toDateString();
+        $attendance = AttendanceLog::create([
+            'employee_id' => $branchHead->id,
+            'employee_profile_id' => $employeeProfile->id,
+            'branch_id' => $branch->id,
+            'attendance_date' => $attendanceDate,
+            'am_in' => $attendanceDate . ' 11:00:00',
+            'pm_in' => $attendanceDate . ' 13:00:00',
+            'pm_out' => $attendanceDate . ' 17:00:00',
+            'late_minutes' => 180,
+            'status' => 'late',
+        ]);
+
+        $this->actingAs($branchHead)
+            ->post(route('employee.dtr.attendance.adjust-present', $attendance), [
+                'corrected_time_in' => '08:00',
+                'reason' => 'Approved schedule starts at eight',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Attendance adjustment request submitted for Super Admin review.');
+
+        $this->assertDatabaseHas('attendance_logs', [
+            'id' => $attendance->id,
+            'override_status' => 'pending_system_admin',
+            'override_requested_by' => $branchHead->id,
+            'corrected_time_in' => $attendanceDate . ' 08:00:00',
+            'am_in' => $attendanceDate . ' 11:00:00',
+        ]);
+    }
+
     public function test_days_before_hire_date_are_not_absent_on_employee_or_hr_dtr(): void
     {
         $branch = Branch::create([

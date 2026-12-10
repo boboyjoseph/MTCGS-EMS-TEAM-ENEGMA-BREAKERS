@@ -483,6 +483,7 @@ class DTR extends Model
     public function submit()
     {
         $this->status = 'submitted';
+        $this->remarks = null;
         $this->approved_by = null;
         $this->approved_at = null;
         $this->save();
