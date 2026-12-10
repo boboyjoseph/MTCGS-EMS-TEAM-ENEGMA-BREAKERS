@@ -1628,6 +1628,13 @@
     </script>
     @stack('scripts')
     <script>
+        document.querySelectorAll('.dashboard-hero .welcome-title').forEach((heading) => {
+            window.setTimeout(() => {
+                heading.textContent = 'Dashboard';
+            }, 5000);
+        });
+    </script>
+    <script>
         (() => {
             const idleTimeoutMs = @json(config('session.lifetime') * 60 * 1000);
             const lastActivityKey = 'mtcgs:last-activity';

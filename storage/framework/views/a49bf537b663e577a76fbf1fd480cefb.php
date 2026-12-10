@@ -1632,6 +1632,13 @@
     </script>
     <?php echo $__env->yieldPushContent('scripts'); ?>
     <script>
+        document.querySelectorAll('.dashboard-hero .welcome-title').forEach((heading) => {
+            window.setTimeout(() => {
+                heading.textContent = 'Dashboard';
+            }, 5000);
+        });
+    </script>
+    <script>
         (() => {
             const idleTimeoutMs = <?php echo json_encode(config('session.lifetime') * 60 * 1000, 15, 512) ?>;
             const lastActivityKey = 'mtcgs:last-activity';
