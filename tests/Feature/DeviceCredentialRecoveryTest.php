@@ -177,7 +177,7 @@ class DeviceCredentialRecoveryTest extends TestCase
         $this->assertTrue($device->fresh()->location_check_enabled);
     }
 
-    public function test_deleting_a_device_clears_only_its_branch_fingerprint_templates(): void
+    public function test_deleting_a_device_preserves_branch_fingerprint_templates(): void
     {
         $branch = Branch::create([
             'branch_code' => 'BR-DEVICE-RESET',
@@ -299,14 +299,14 @@ class DeviceCredentialRecoveryTest extends TestCase
             ->deleteJson(route('admin.devices.destroy', $device))
             ->assertOk()
             ->assertJsonPath('success', true)
-            ->assertJsonPath('fingerprint_profiles_cleared', 5);
+            ->assertJsonPath('fingerprint_profiles_preserved', 5);
 
         $this->assertDatabaseMissing('devices', ['id' => $device->id]);
         foreach (['employee_profiles', 'admin_profiles', 'finance_profiles', 'branch_heads', 'employees'] as $table) {
             $this->assertDatabaseHas($table, [
                 'branch_id' => $branch->id,
-                'fingerprint_template' => null,
-                'is_fingerprint_registered' => false,
+                'fingerprint_template' => 'saved-template',
+                'is_fingerprint_registered' => true,
             ]);
         }
         $this->assertDatabaseHas('employee_profiles', [

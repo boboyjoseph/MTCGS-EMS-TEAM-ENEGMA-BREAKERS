@@ -300,35 +300,35 @@ class DeviceController extends Controller
 
         $branchId = $device->branch_id;
         $branchName = $device->branch?->branch_name;
-        $resetProfiles = DB::transaction(function () use ($device, $branchId) {
-            $resetProfiles = $this->clearBranchFingerprints($branchId);
+        $preservedProfiles = DB::transaction(function () use ($device, $branchId) {
+            $preservedProfiles = $this->countBranchFingerprints($branchId);
             $device->delete();
 
-            return $resetProfiles;
+            return $preservedProfiles;
         });
 
         $message = $branchId
-            ? "Device removed. {$resetProfiles} fingerprint profile(s) in {$branchName} were cleared and must be enrolled again."
-            : 'Device removed. No branch was assigned, so no fingerprint profiles were cleared.';
+            ? "Device removed. {$preservedProfiles} fingerprint profile(s) in {$branchName} were preserved and remain available to registered devices in that branch."
+            : 'Device removed. No branch was assigned, so fingerprint profiles were not changed.';
 
         if ($request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $message,
-                'fingerprint_profiles_cleared' => $resetProfiles,
+                'fingerprint_profiles_preserved' => $preservedProfiles,
             ]);
         }
 
         return redirect()->route('admin.devices.index')->with('success', $message);
     }
 
-    private function clearBranchFingerprints(?int $branchId): int
+    private function countBranchFingerprints(?int $branchId): int
     {
         if (! $branchId) {
             return 0;
         }
 
-        $clearedProfiles = 0;
+        $preservedProfiles = 0;
         foreach (['employee_profiles', 'admin_profiles', 'finance_profiles', 'branch_heads', 'employees'] as $table) {
             if (! Schema::hasTable($table)
                 || ! Schema::hasColumn($table, 'branch_id')
@@ -343,15 +343,9 @@ class DeviceController extends Controller
                     $query->whereNotNull("{$table}.fingerprint_template")
                         ->orWhere("{$table}.is_fingerprint_registered", true);
                 });
-            $clearedProfiles += (clone $profilesWithFingerprints)->count();
-
-            $profilesWithFingerprints->update([
-                'fingerprint_template' => null,
-                'is_fingerprint_registered' => false,
-                'updated_at' => now(),
-            ]);
+            $preservedProfiles += (clone $profilesWithFingerprints)->count();
         }
 
-        return $clearedProfiles;
+        return $preservedProfiles;
     }
 }
