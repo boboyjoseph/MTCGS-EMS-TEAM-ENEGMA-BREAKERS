@@ -344,7 +344,7 @@
                                                     {{ $hasSavedFingerprint ? 'Saved (' . $registeredFingerprintCount . ')' : 'Not registered' }}
                                                 </span>
                                                 <button type="button" id="register-fingerprint-btn" class="btn btn-sm btn-outline-primary">
-                                                    <i class="fas fa-fingerprint"></i> Register Fingerprint
+                                                    <i class="fas fa-fingerprint"></i> Start Automatic Enrollment
                                                 </button>
                                             </div>
                                         </div>
@@ -375,19 +375,11 @@
                                 <!-- Hidden fingerprint scanner interface -->
                                 <div id="fingerprint-scanner" class="d-none">
                                     <div class="border rounded p-3 bg-light">
-                                        <h6>Fingerprint Scanner</h6>
+                                        <h6>Automatic Fingerprint Enrollment</h6>
                                         <div class="text-center mb-3">
                                             <div id="scanner-status" class="alert alert-info">
-                                                <i class="fas fa-info-circle"></i> Fingerprint capture requires the C# enrollment app and a connected scanner.
+                                                <i class="fas fa-info-circle"></i> The trusted enrollment app checks the assigned reader, selects the next unused finger, then starts capture. Place the employee's finger when prompted.
                                             </div>
-                                        </div>
-                                        <div class="text-center">
-                                            <button type="button" id="start-scan-btn" class="btn btn-success me-2">
-                                                <i class="fas fa-play"></i> Start Scanning
-                                            </button>
-                                            <button type="button" id="stop-scan-btn" class="btn btn-danger" disabled>
-                                                <i class="fas fa-stop"></i> Stop Scanning
-                                            </button>
                                         </div>
                                         <div class="mt-3">
                                             <div class="progress d-none" id="scan-progress">
@@ -463,8 +455,6 @@
     const removeFingerprintIndex = document.getElementById('remove-fingerprint-index');
     const fingerprintCount = document.getElementById('fingerprint-count');
     let savedFingerprintDisplay = fingerprintData.value;
-    const startScanBtn = document.getElementById('start-scan-btn');
-    const stopScanBtn = document.getElementById('stop-scan-btn');
     const scannerStatus = document.getElementById('scanner-status');
     const scanProgress = document.getElementById('scan-progress');
     const progressBar = scanProgress.querySelector('.progress-bar');
@@ -557,11 +547,11 @@
             fingerprintStatus.className = 'badge bg-warning me-2';
             fingerprintStatus.innerHTML = '<i class="fas fa-external-link-alt"></i> Opening app';
             registerFingerprintBtn.disabled = false;
-            registerFingerprintBtn.innerHTML = '<i class="fas fa-fingerprint"></i> Register Fingerprint';
+            registerFingerprintBtn.innerHTML = '<i class="fas fa-fingerprint"></i> Start Automatic Enrollment';
             registerFingerprintBtn.classList.remove('btn-success');
             registerFingerprintBtn.classList.add('btn-outline-primary');
             scannerStatus.className = 'alert alert-info';
-            scannerStatus.innerHTML = '<i class="fas fa-info-circle"></i> Waiting for a scanner capture. If no app opens, install/configure the C# enrollment app and its URI handler.';
+            scannerStatus.innerHTML = '<i class="fas fa-info-circle"></i> The enrollment app is checking Device Access and the connected reader. Follow its prompt to place the selected finger on the scanner.';
         } catch (error) {
             const fallbackPath = '{{ env("MTCGS_ENROLL_EXE") ?: "" }}';
             const fallbackText = fallbackPath ? ' Local fallback executable: ' + fallbackPath : '';
@@ -572,19 +562,6 @@
 
     registerFingerprintBtn.addEventListener('click', function() {
         launchEnrollmentApp();
-    });
-
-    startScanBtn.addEventListener('click', function() {
-        launchEnrollmentApp();
-    });
-
-    stopScanBtn.addEventListener('click', function() {
-        if (fingerprintCheckInterval) {
-            clearInterval(fingerprintCheckInterval);
-            fingerprintCheckInterval = null;
-        }
-        scannerStatus.className = 'alert alert-secondary';
-        scannerStatus.innerHTML = '<i class="fas fa-stop"></i> Enrollment app launch cancelled.';
     });
 
     // Poll only after the desktop enrollment app has been launched.
