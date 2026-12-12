@@ -127,7 +127,10 @@
 
     <div class="device-registration-note" role="note">
         <i class="fas fa-circle-info mt-1"></i>
-        <span>Only a Super Admin can register a device. Keep the computer MAC, scanner serial, and device ID nearby.</span>
+        <span>
+            Only a Super Admin can register a device.
+            <span id="device-discovery-status" role="status" aria-live="polite">Checking this kiosk for its installed MTCGS desktop app...</span>
+        </span>
     </div>
 
     <div class="card">
@@ -228,7 +231,7 @@
                         </div>
                         <div class="col-12 device-location-check">
                             <input type="hidden" name="location_check_enabled" value="0">
-                            <input type="checkbox" name="location_check_enabled" id="location_check_enabled" class="form-check-input" value="1" {{ old('location_check_enabled', true) ? 'checked' : '' }}>
+                            <input type="checkbox" name="location_check_enabled" id="location_check_enabled" class="form-check-input" value="1" {{ old('location_check_enabled', false) ? 'checked' : '' }}>
                             <label for="location_check_enabled" class="form-check-label">Require GPS for attendance and fingerprint enrollment</label>
                             <small class="d-block text-muted">When enabled, the Attendance and Enrollment apps must send a fresh Windows location fix inside this radius.</small>
                         </div>
@@ -253,7 +256,10 @@
 
 @push('scripts')
 <script>
-document.querySelector('#branch_id')?.addEventListener('change', async (event) => {
+const branchSelect = document.querySelector('#branch_id');
+const discoveryStatus = document.querySelector('#device-discovery-status');
+
+branchSelect?.addEventListener('change', async (event) => {
     if (!event.target.value) return;
     try {
         const response = await fetch('{{ url('/admin/devices/branches') }}/' + encodeURIComponent(event.target.value), {
@@ -266,5 +272,46 @@ document.querySelector('#branch_id')?.addEventListener('change', async (event) =
         window.showAppToast(error.message, 'error');
     }
 });
+
+(async () => {
+    try {
+        const response = await fetch('http://127.0.0.1:18942/device-discovery', {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(2500),
+        });
+        if (!response.ok) throw new Error('The local MTCGS app is not available.');
+
+        const device = await response.json();
+        if (!device.success) throw new Error('The installed app has incomplete device settings.');
+
+        const values = {
+            device_name: device.deviceName,
+            location: device.branch,
+            mac_address: device.macAddress,
+            laptop_mac_address: device.deviceIdentifier,
+            serial_number: device.scannerSerialNumber,
+            reader_id: device.readerId,
+        };
+        for (const [field, value] of Object.entries(values)) {
+            const input = document.querySelector(`[name="${field}"]`);
+            if (input && !input.value.trim() && value) input.value = value;
+        }
+
+        if (branchSelect && !branchSelect.value && device.branch) {
+            const branchName = device.branch.trim().toLowerCase();
+            const option = Array.from(branchSelect.options).find((item) =>
+                item.value && item.textContent.trim().toLowerCase().includes(branchName)
+            );
+            if (option) {
+                branchSelect.value = option.value;
+                branchSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        }
+
+        discoveryStatus.textContent = `Device details detected from the ${device.branch} desktop app.`;
+    } catch (error) {
+        discoveryStatus.textContent = 'Open Attendance or Enrollment on this kiosk PC to auto-fill device details. If asked, allow local network access.';
+    }
+})();
 </script>
 @endpush
