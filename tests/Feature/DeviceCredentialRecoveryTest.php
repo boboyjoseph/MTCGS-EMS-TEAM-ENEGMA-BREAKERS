@@ -37,6 +37,7 @@ class DeviceCredentialRecoveryTest extends TestCase
             ->assertOk()
             ->assertSee('Name of School')
             ->assertSee('id="school_name"', false)
+            ->assertSee('name="location" id="location" class="form-control" value="School"', false)
             ->assertSee('coordinates show this kiosk computer', false);
 
         $this->actingAs($admin)

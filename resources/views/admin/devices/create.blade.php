@@ -216,7 +216,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="location" class="form-label">Kiosk Location</label>
-                            <input type="text" name="location" id="location" class="form-control" value="{{ old('location') }}" placeholder="Main office">
+                            <input type="text" name="location" id="location" class="form-control" value="{{ old('location', 'School') }}" placeholder="Main office">
                         </div>
                         <div class="col-md-6">
                             <label for="address" class="form-label">Branch Address</label>
@@ -342,7 +342,6 @@ if (branchSelect?.value) {
 
         const values = {
             device_name: device.deviceName,
-            location: device.branch,
             mac_address: device.macAddress,
             laptop_mac_address: device.deviceIdentifier,
             serial_number: device.scannerSerialNumber,
