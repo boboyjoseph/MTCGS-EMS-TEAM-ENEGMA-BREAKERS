@@ -210,6 +210,11 @@
                     <summary class="fw-semibold">Optional location and security settings</summary>
                     <div class="row g-3 mt-1">
                         <div class="col-md-6">
+                            <label for="school_name" class="form-label">Name of School</label>
+                            <input type="text" id="school_name" class="form-control" value="{{ old('school_name') }}" placeholder="Filled from the selected branch" readonly>
+                            <small class="text-muted">The name follows the selected branch; coordinates show this kiosk computer's current location.</small>
+                        </div>
+                        <div class="col-md-6">
                             <label for="location" class="form-label">Kiosk Location</label>
                             <input type="text" name="location" id="location" class="form-control" value="{{ old('location') }}" placeholder="Main office">
                         </div>
@@ -310,11 +315,19 @@ branchSelect?.addEventListener('change', async (event) => {
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || 'Unable to load branch details.');
-        if (payload.success) document.querySelector('#address').value = payload.branch.address || '';
+        if (payload.success) {
+            document.querySelector('#school_name').value = payload.branch.branch_name || '';
+            document.querySelector('#address').value = payload.branch.address || '';
+        }
     } catch (error) {
         window.showAppToast(error.message, 'error');
     }
 });
+
+if (branchSelect?.value) {
+    document.querySelector('#school_name').value = branchSelect.selectedOptions[0]?.textContent.trim() || '';
+    branchSelect.dispatchEvent(new Event('change', { bubbles: true }));
+}
 
 (async () => {
     try {

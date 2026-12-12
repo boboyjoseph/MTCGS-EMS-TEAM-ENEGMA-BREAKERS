@@ -13,6 +13,38 @@ class DeviceCredentialRecoveryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_device_registration_shows_the_official_school_name_for_the_selected_branch(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-SCHOOL-NAME',
+            'branch_name' => 'Mother Theresa Colegio de Test',
+            'address' => 'Test School Address',
+        ]);
+        $admin = User::create([
+            'name' => 'School Name Admin',
+            'email' => 'school.name.admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.devices.create'))
+            ->assertOk()
+            ->assertSee('Name of School')
+            ->assertSee('id="school_name"', false)
+            ->assertSee('coordinates show this kiosk computer', false);
+
+        $this->actingAs($admin)
+            ->getJson(route('admin.devices.branches.show', $branch))
+            ->assertOk()
+            ->assertJsonPath('branch.branch_name', 'Mother Theresa Colegio de Test');
+    }
+
     public function test_registering_a_device_for_a_new_branch_shows_its_unique_credential_once(): void
     {
         $branch = Branch::create([
