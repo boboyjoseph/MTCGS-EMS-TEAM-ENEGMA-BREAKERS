@@ -1,10 +1,10 @@
 <div class="calendar-widget" id="calendarWidget">
-    <button class="calendar-widget-toggle" id="calendarWidgetToggle" type="button" aria-expanded="false" aria-controls="calendarWidgetPanel">
+    <button class="calendar-widget-toggle" id="calendarWidgetToggle" type="button" aria-expanded="false" aria-controls="calendarWidgetPanel" title="Click to open; hold and drag to move">
         <i class="fas fa-calendar-days me-2" aria-hidden="true"></i>Calendar
     </button>
     <section class="calendar-widget-panel" id="calendarWidgetPanel" aria-labelledby="calendarWidgetTitle" hidden>
         <header class="calendar-widget-header">
-            <h2 id="calendarWidgetTitle">Quick Calendar</h2>
+            <h2 id="calendarWidgetTitle" title="Hold and drag to move the calendar">Quick Calendar</h2>
             <div class="calendar-widget-month">
                 <button class="calendar-widget-icon-button" id="calendarWidgetPrevious" type="button" aria-label="Previous month" title="Previous month">
                     <i class="fas fa-chevron-left" aria-hidden="true"></i>
@@ -48,10 +48,11 @@
     (() => {
         const toggle = document.getElementById('calendarWidgetToggle');
         const panel = document.getElementById('calendarWidgetPanel');
+        const widget = document.getElementById('calendarWidget');
         const grid = document.getElementById('calendarWidgetGrid');
         const monthLabel = document.getElementById('calendarWidgetMonth');
         const eventRegion = document.getElementById('calendarWidgetEvents');
-        if (!toggle || !panel || !grid || !monthLabel || !eventRegion) return;
+        if (!toggle || !panel || !widget || !grid || !monthLabel || !eventRegion) return;
 
         const today = new Date();
         const state = {
@@ -61,8 +62,126 @@
             loadedMonth: null,
         };
         const endpoint = @json(route('calendar.calendar'));
+        const positionStorageKey = 'mtcgs-calendar-widget-position';
         const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
         const dayFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+        let dragState = null;
+        let suppressToggleClick = false;
+
+        function widgetBounds() {
+            const rects = [widget.getBoundingClientRect()];
+            if (!panel.hidden) rects.push(panel.getBoundingClientRect());
+            return {
+                left: Math.min(...rects.map((rect) => rect.left)),
+                top: Math.min(...rects.map((rect) => rect.top)),
+                right: Math.max(...rects.map((rect) => rect.right)),
+                bottom: Math.max(...rects.map((rect) => rect.bottom)),
+            };
+        }
+
+        function positionPanel() {
+            panel.classList.remove('is-below');
+            if (panel.hidden) return;
+
+            const widgetRect = widget.getBoundingClientRect();
+            const panelHeight = panel.getBoundingClientRect().height;
+            const spaceAbove = widgetRect.top - panelHeight - 12;
+            const spaceBelow = window.innerHeight - widgetRect.bottom - panelHeight - 12;
+            if (spaceAbove < 8 && spaceBelow > spaceAbove) panel.classList.add('is-below');
+        }
+
+        function setWidgetPosition(left, top, persist = false) {
+            widget.style.left = `${left}px`;
+            widget.style.top = `${top}px`;
+            widget.style.right = 'auto';
+            widget.style.bottom = 'auto';
+            positionPanel();
+
+            let bounds = widgetBounds();
+            const shiftX = Math.max(8 - bounds.left, Math.min(0, window.innerWidth - 8 - bounds.right));
+            const shiftY = Math.max(8 - bounds.top, Math.min(0, window.innerHeight - 8 - bounds.bottom));
+            left += shiftX;
+            top += shiftY;
+            widget.style.left = `${left}px`;
+            widget.style.top = `${top}px`;
+            positionPanel();
+
+            if (persist) {
+                try {
+                    localStorage.setItem(positionStorageKey, JSON.stringify({ left, top }));
+                } catch (error) {
+                    // Keep the widget draggable when browser storage is unavailable.
+                }
+            }
+        }
+
+        function restoreWidgetPosition() {
+            try {
+                const savedPosition = JSON.parse(localStorage.getItem(positionStorageKey) || 'null');
+                if (Number.isFinite(savedPosition?.left) && Number.isFinite(savedPosition?.top)) {
+                    setWidgetPosition(savedPosition.left, savedPosition.top);
+                }
+            } catch (error) {
+                // Use the default lower-right position when saved data is unavailable.
+            }
+        }
+
+        function beginDrag(event) {
+            if (event.button !== 0) return;
+            const rect = widget.getBoundingClientRect();
+            dragState = {
+                pointerId: event.pointerId,
+                handle: event.currentTarget,
+                startX: event.clientX,
+                startY: event.clientY,
+                left: rect.left,
+                top: rect.top,
+                moved: false,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+        }
+
+        function moveDrag(event) {
+            if (!dragState || event.pointerId !== dragState.pointerId) return;
+            const deltaX = event.clientX - dragState.startX;
+            const deltaY = event.clientY - dragState.startY;
+            if (!dragState.moved && Math.hypot(deltaX, deltaY) < 5) return;
+
+            dragState.moved = true;
+            widget.classList.add('is-dragging');
+            event.preventDefault();
+            setWidgetPosition(dragState.left + deltaX, dragState.top + deltaY);
+        }
+
+        function endDrag(event) {
+            if (!dragState || event.pointerId !== dragState.pointerId) return;
+            const { handle, moved } = dragState;
+            if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+            dragState = null;
+            widget.classList.remove('is-dragging');
+
+            if (moved) {
+                const rect = widget.getBoundingClientRect();
+                setWidgetPosition(rect.left, rect.top, true);
+                if (handle === toggle) {
+                    suppressToggleClick = true;
+                    window.setTimeout(() => { suppressToggleClick = false; }, 0);
+                }
+            }
+        }
+
+        [toggle, document.getElementById('calendarWidgetTitle')].forEach((handle) => {
+            handle.addEventListener('pointerdown', beginDrag);
+            handle.addEventListener('pointermove', moveDrag);
+            handle.addEventListener('pointerup', endDrag);
+            handle.addEventListener('pointercancel', endDrag);
+        });
+
+        restoreWidgetPosition();
+        window.addEventListener('resize', () => {
+            const rect = widget.getBoundingClientRect();
+            setWidgetPosition(rect.left, rect.top);
+        });
 
         function formatDate(date) {
             const year = date.getFullYear();
@@ -208,10 +327,14 @@
         }
 
         toggle.addEventListener('click', () => {
+            if (suppressToggleClick) return;
             const isOpening = panel.hidden;
             panel.hidden = !isOpening;
             toggle.setAttribute('aria-expanded', String(isOpening));
             if (isOpening) {
+                positionPanel();
+                const rect = widget.getBoundingClientRect();
+                setWidgetPosition(rect.left, rect.top);
                 renderGrid();
                 const monthKey = `${state.month.getFullYear()}-${state.month.getMonth()}`;
                 if (state.loadedMonth !== monthKey) loadMonth();

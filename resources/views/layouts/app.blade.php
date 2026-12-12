@@ -789,11 +789,15 @@
         .demo-tour-card p { margin: 0; color: var(--muted-color); }
         .demo-tour-card .demo-tour-actions { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 1rem; }
         .demo-tour-focus { outline: 3px solid #f59e0b !important; outline-offset: 3px; border-radius: 6px; }
-        .calendar-widget-toggle {
+        .calendar-widget {
             position: fixed;
             right: 1.25rem;
             bottom: 1.25rem;
             z-index: 1040;
+            width: max-content;
+        }
+        .calendar-widget-toggle {
+            position: relative;
             min-height: 48px;
             padding: 0.65rem 1rem;
             border: 0;
@@ -802,14 +806,19 @@
             color: #fff;
             font-weight: 700;
             box-shadow: 0 8px 24px rgba(13, 55, 66, 0.28);
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
         }
+        .calendar-widget-toggle:active { cursor: grabbing; }
+        .calendar-widget.is-dragging,
+        .calendar-widget.is-dragging * { cursor: grabbing !important; }
         .calendar-widget-toggle:hover,
         .calendar-widget-toggle:focus-visible { background: #066874; color: #fff; }
         .calendar-widget-panel {
-            position: fixed;
-            right: 1.25rem;
-            bottom: 5.75rem;
-            z-index: 1040;
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 0.75rem);
             width: min(360px, calc(100vw - 2rem));
             max-height: min(500px, calc(100vh - 7rem));
             overflow-y: auto;
@@ -820,6 +829,11 @@
             box-shadow: 0 16px 42px rgba(19, 49, 56, 0.24);
             transform-origin: bottom right;
             animation: calendar-widget-enter 160ms ease-out;
+        }
+        .calendar-widget-panel.is-below {
+            top: calc(100% + 0.75rem);
+            bottom: auto;
+            transform-origin: top right;
         }
         .calendar-widget-panel[hidden] { display: none !important; }
         @keyframes calendar-widget-enter {
@@ -834,7 +848,14 @@
             padding: 0.85rem 1rem;
             border-bottom: 1px solid #e4ecef;
         }
-        .calendar-widget-header h2 { margin: 0; font-size: 1rem; color: #18343a; }
+        .calendar-widget-header h2 {
+            margin: 0;
+            font-size: 1rem;
+            color: #18343a;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+        }
         .calendar-widget-month { display: flex; align-items: center; gap: 0.25rem; }
         .calendar-widget-month-label { min-width: 128px; text-align: center; font-weight: 700; }
         .calendar-widget-icon-button {
@@ -901,6 +922,7 @@
         .calendar-widget-empty { color: #637a7f; font-size: 0.73rem; }
         .calendar-widget-footer { padding-top: 0.7rem; text-align: right; }
         .calendar-widget-footer a { color: #087f8c; font-size: 0.78rem; font-weight: 700; }
+        .calendar-widget.is-dragging .calendar-widget-header h2 { cursor: grabbing; }
         body.dark-mode .calendar-widget-panel { border-color: #475569; background: #1e293b; color: #f8fafc; }
         body.dark-mode .calendar-widget-header,
         body.dark-mode .calendar-widget-events { border-color: #475569; }
@@ -918,8 +940,8 @@
         body.dark-mode .calendar-widget-footer a { color: #6ed6df; }
         @media (max-width: 576px) {
             .demo-tour-card { right: 0.75rem; bottom: 0.75rem; width: calc(100vw - 1.5rem); }
-            .calendar-widget-toggle { right: 0.75rem; bottom: 0.75rem; }
-            .calendar-widget-panel { right: 0.75rem; bottom: 4.75rem; width: calc(100vw - 1.5rem); }
+            .calendar-widget { right: 0.75rem; bottom: 0.75rem; }
+            .calendar-widget-panel { width: min(360px, calc(100vw - 1.5rem)); }
         }
     </style>
     @stack('styles')
