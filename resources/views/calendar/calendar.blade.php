@@ -363,7 +363,7 @@ document.addEventListener('turbo:load', function() {
                 extendedProps: {
                     type: @json($event->event_type),
                     description: @json($event->description),
-                    branch: @json($event->branch ? $event->branch->branch_name : 'All Branches'),
+                    branch: @json($event->branches->isNotEmpty() ? $event->branches->pluck('branch_name')->join(', ') : ($event->branch?->branch_name ?? 'All Branches')),
                     creator: @json(optional($event->creator)->name ?? 'Philippine Holiday Calendar')
                 }
             },

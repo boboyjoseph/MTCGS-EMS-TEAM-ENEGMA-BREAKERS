@@ -361,7 +361,7 @@ document.addEventListener('turbo:load', function() {
                 extendedProps: {
                     type: <?php echo json_encode($event->event_type, 15, 512) ?>,
                     description: <?php echo json_encode($event->description, 15, 512) ?>,
-                    branch: <?php echo json_encode($event->branch ? $event->branch->branch_name : 'All Branches', 15, 512) ?>,
+                    branch: <?php echo json_encode($event->branches->isNotEmpty() ? $event->branches->pluck('branch_name')->join(', ') : ($event->branch?->branch_name ?? 'All Branches'), 512) ?>,
                     creator: <?php echo json_encode(optional($event->creator)->name ?? 'Philippine Holiday Calendar', 15, 512) ?>
                 }
             },

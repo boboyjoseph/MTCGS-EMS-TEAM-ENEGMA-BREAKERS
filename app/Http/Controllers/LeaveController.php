@@ -103,14 +103,7 @@ class LeaveController extends Controller
         
         $leaveBalance = $this->getLeaveBalance($profile);
 
-        $events = CalendarEvent::query();
-
-        if ($profile->branch_id) {
-            $events->where(function ($query) use ($profile) {
-                $query->where('branch_id', $profile->branch_id)
-                      ->orWhereNull('branch_id');
-            });
-        }
+        $events = CalendarEvent::visibleToBranch($profile->branch_id);
 
         $calendarEvents = $this->appendConfiguredHolidays($events->orderBy('event_date')->get());
         $activeLeaves = LeaveRequest::where('employee_profile_id', $profile->id)

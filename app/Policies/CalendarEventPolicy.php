@@ -26,18 +26,26 @@ class CalendarEventPolicy
         }
 
         if ($user->isBranchAdmin()) {
-            return $calendarEvent->branch_id === $user->getEffectiveBranchId()
-                || $calendarEvent->branch_id === null;
+            return CalendarEvent::query()
+                ->whereKey($calendarEvent->getKey())
+                ->visibleToBranch($user->getEffectiveBranchId())
+                ->exists();
         }
 
         if (in_array($user->role, ['finance_officer', 'finance_head'], true)) {
             $financeProfile = $user->getFinanceProfile();
-            return $financeProfile && ($calendarEvent->branch_id === $financeProfile->branch_id || $calendarEvent->branch_id === null);
+            return $financeProfile && CalendarEvent::query()
+                ->whereKey($calendarEvent->getKey())
+                ->visibleToBranch($financeProfile->branch_id)
+                ->exists();
         }
 
         if ($user->role === 'employee') {
             $employeeProfile = $user->getEmployeeProfile();
-            return $employeeProfile && ($calendarEvent->branch_id === $employeeProfile->branch_id || $calendarEvent->branch_id === null);
+            return $employeeProfile && CalendarEvent::query()
+                ->whereKey($calendarEvent->getKey())
+                ->visibleToBranch($employeeProfile->branch_id)
+                ->exists();
         }
 
         return false;

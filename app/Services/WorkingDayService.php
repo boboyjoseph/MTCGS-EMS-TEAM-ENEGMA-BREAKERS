@@ -29,12 +29,7 @@ class WorkingDayService
         return CalendarEvent::holidays()
             ->approved()
             ->whereDate('event_date', $day->toDateString())
-            ->where(function ($query) use ($branchId) {
-                $query->whereNull('branch_id');
-                if ($branchId !== null) {
-                    $query->orWhere('branch_id', $branchId);
-                }
-            })
+            ->visibleToBranch($branchId)
             ->exists();
     }
 
@@ -51,12 +46,7 @@ class WorkingDayService
         return CalendarEvent::suspensions()
             ->approved()
             ->whereDate('event_date', $day->toDateString())
-            ->where(function ($query) use ($branchId) {
-                $query->whereNull('branch_id');
-                if ($branchId !== null) {
-                    $query->orWhere('branch_id', $branchId);
-                }
-            })
+            ->visibleToBranch($branchId)
             ->exists();
     }
 

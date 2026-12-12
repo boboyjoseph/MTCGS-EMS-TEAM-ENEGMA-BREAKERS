@@ -25,11 +25,8 @@ class CalendarController extends Controller
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
 
-            $events = CalendarEvent::with(['creator', 'branch'])
-                ->where(function ($query) use ($branchId) {
-                    $query->where('branch_id', $branchId)
-                        ->orWhereNull('branch_id');
-                })
+            $events = CalendarEvent::with(['creator', 'branch', 'branches'])
+                ->visibleToBranch($branchId)
                 ->where(function ($query) use ($user) {
                     $query->where('approval_status', 'approved')
                         ->orWhere(function ($pending) use ($user) {
@@ -40,17 +37,14 @@ class CalendarController extends Controller
                 ->orderBy('event_date', 'desc')
                 ->get();
         } elseif ($user->role === 'admin') {
-            $events = CalendarEvent::with(['creator', 'branch'])
+            $events = CalendarEvent::with(['creator', 'branch', 'branches'])
                 ->orderBy('event_date', 'desc')
                 ->get();
         } elseif ($user->role === 'finance_head') {
             $financeProfile = $user->getFinanceProfile();
             if ($financeProfile && $financeProfile->branch_id) {
-                $events = CalendarEvent::with(['creator', 'branch'])
-                    ->where(function($query) use ($financeProfile) {
-                        $query->where('branch_id', $financeProfile->branch_id)
-                              ->orWhereNull('branch_id');
-                    })
+                $events = CalendarEvent::with(['creator', 'branch', 'branches'])
+                    ->visibleToBranch($financeProfile->branch_id)
                     ->where('approval_status', 'approved')
                     ->orderBy('event_date', 'desc')
                     ->get();
@@ -58,11 +52,8 @@ class CalendarController extends Controller
         } elseif ($user->role === 'employee') {
             $employeeProfile = $user->getEmployeeProfile();
             if ($employeeProfile && $employeeProfile->branch_id) {
-                $events = CalendarEvent::with(['creator', 'branch'])
-                    ->where(function($query) use ($employeeProfile) {
-                        $query->where('branch_id', $employeeProfile->branch_id)
-                              ->orWhereNull('branch_id');
-                    })
+                $events = CalendarEvent::with(['creator', 'branch', 'branches'])
+                    ->visibleToBranch($employeeProfile->branch_id)
                     ->where('approval_status', 'approved')
                     ->orderBy('event_date', 'desc')
                     ->get();
@@ -88,7 +79,7 @@ class CalendarController extends Controller
     public function create()
     {
         $this->authorize('create', CalendarEvent::class);
-        $branches = Branch::all();
+        $branches = Branch::orderBy('branch_name')->get();
         return view('calendar.create', compact('branches'));
     }
 
@@ -97,39 +88,29 @@ class CalendarController extends Controller
         $this->authorize('create', CalendarEvent::class);
 
         $user = Auth::user();
+        $validated = $this->validateEventData($request, $user);
         $isSuperAdmin = $user->isSuperAdmin();
-
-        if ($user->isBranchAdmin()) {
-            $request->merge(['branch_id' => $user->getEffectiveBranchId()]);
-        }
-
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'event_date' => 'required|date|after_or_equal:today',
-            'event_type' => 'required|in:activity,holiday,suspension',
-            'start_time' => 'nullable|required_if:event_type,activity|required_with:end_time|date_format:H:i',
-            'end_time' => 'nullable|required_if:event_type,activity|required_with:start_time|date_format:H:i|after:start_time',
-            'branch_id' => 'nullable|exists:branches,id'
-        ]);
+        $branchIds = $validated['branch_ids'];
+        $branchId = count($branchIds) === 1 ? $branchIds[0] : null;
 
         $requiresApproval = !$isSuperAdmin
             && $user->isBranchAdmin()
-            && in_array($request->event_type, ['holiday', 'suspension'], true);
+            && in_array($validated['event_type'], ['holiday', 'suspension'], true);
 
-        CalendarEvent::create([
-            'title' => $request->title,
-            'description' => $request->description,
-            'event_date' => $request->event_date,
-            'start_time' => $request->start_time,
-            'end_time' => $request->end_time,
-            'event_type' => $request->event_type,
+        $calendarEvent = CalendarEvent::create([
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'event_date' => $validated['event_date'],
+            'start_time' => $validated['start_time'] ?? null,
+            'end_time' => $validated['end_time'] ?? null,
+            'event_type' => $validated['event_type'],
             'created_by' => Auth::id(),
-            'branch_id' => $request->branch_id,
+            'branch_id' => $branchId,
             'approval_status' => $requiresApproval ? 'pending' : 'approved',
             'approved_by' => $requiresApproval ? null : Auth::id(),
             'approved_at' => $requiresApproval ? null : now(),
         ]);
+        $calendarEvent->branches()->sync($branchIds);
 
         return redirect()->route('calendar.index')->with('success', 'Calendar event created successfully.');
     }
@@ -147,38 +128,28 @@ class CalendarController extends Controller
         $this->authorize('update', $calendar);
 
         $user = Auth::user();
+        $validated = $this->validateEventData($request, $user);
         $isSuperAdmin = $user->isSuperAdmin();
+        $branchIds = $validated['branch_ids'];
+        $branchId = count($branchIds) === 1 ? $branchIds[0] : null;
 
-        if ($user->isBranchAdmin()) {
-            $request->merge(['branch_id' => $user->getEffectiveBranchId()]);
-        }
-
-        $request->validate([
-            'title' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'event_date' => 'required|date|after_or_equal:today',
-            'event_type' => 'required|in:activity,holiday,suspension',
-            'start_time' => 'nullable|required_if:event_type,activity|required_with:end_time|date_format:H:i',
-            'end_time' => 'nullable|required_if:event_type,activity|required_with:start_time|date_format:H:i|after:start_time',
-            'branch_id' => 'nullable|exists:branches,id'
-        ]);
-
-        $requiresApproval = in_array($request->event_type, ['holiday', 'suspension'], true)
+        $requiresApproval = in_array($validated['event_type'], ['holiday', 'suspension'], true)
             && !$isSuperAdmin
             && $user->isBranchAdmin();
 
         $calendar->update([
-            'title' => $request->title,
-            'description' => $request->description,
-            'event_date' => $request->event_date,
-            'start_time' => $request->start_time,
-            'end_time' => $request->end_time,
-            'event_type' => $request->event_type,
-            'branch_id' => $request->branch_id,
+            'title' => $validated['title'],
+            'description' => $validated['description'] ?? null,
+            'event_date' => $validated['event_date'],
+            'start_time' => $validated['start_time'] ?? null,
+            'end_time' => $validated['end_time'] ?? null,
+            'event_type' => $validated['event_type'],
+            'branch_id' => $branchId,
             'approval_status' => $requiresApproval ? 'pending' : ($calendar->approval_status === 'pending' ? 'approved' : $calendar->approval_status),
             'approved_by' => $requiresApproval ? null : ($calendar->approval_status === 'pending' ? Auth::id() : $calendar->approved_by),
             'approved_at' => $requiresApproval ? null : ($calendar->approval_status === 'pending' ? now() : $calendar->approved_at),
         ]);
+        $calendar->branches()->sync($branchIds);
 
         return redirect()->route('calendar.index')->with('success', 'Calendar event updated successfully.');
     }
@@ -217,11 +188,10 @@ class CalendarController extends Controller
         if ($user->isBranchAdmin()) {
             $branchId = $user->getEffectiveBranchId();
 
-            $events = CalendarEvent::where('approval_status', 'approved')
-                ->where(function ($query) use ($branchId) {
-                    $query->where('branch_id', $branchId)
-                        ->orWhereNull('branch_id');
-                })->get();
+            $events = CalendarEvent::with(['branch', 'branches'])
+                ->visibleToBranch($branchId)
+                ->where('approval_status', 'approved')
+                ->get();
 
             $leaveRequests = LeaveRequest::with('employeeProfile')
                 ->where('status', 'approved')
@@ -229,7 +199,7 @@ class CalendarController extends Controller
                     $query->where('branch_id', $branchId);
                 })->orderBy('start_date')->get();
         } elseif ($user->role === 'admin') {
-            $events = CalendarEvent::where('approval_status', 'approved')->get();
+            $events = CalendarEvent::with(['branch', 'branches'])->where('approval_status', 'approved')->get();
             $leaveRequests = LeaveRequest::with('employeeProfile')
                 ->where('status', 'approved')
                 ->orderBy('start_date')
@@ -237,12 +207,10 @@ class CalendarController extends Controller
         } elseif ($user->role === 'finance_head') {
             $financeProfile = $user->getFinanceProfile();
             if ($financeProfile) {
-                $events = CalendarEvent::where('approval_status', 'approved')->where(function($query) use ($financeProfile) {
-                    $query->whereNull('branch_id');
-                    if ($financeProfile->branch_id) {
-                        $query->orWhere('branch_id', $financeProfile->branch_id);
-                    }
-                })->get();
+                $events = CalendarEvent::with(['branch', 'branches'])
+                    ->visibleToBranch($financeProfile->branch_id)
+                    ->where('approval_status', 'approved')
+                    ->get();
 
                 $leaveRequests = LeaveRequest::with('employeeProfile')
                     ->where('status', 'approved')
@@ -264,10 +232,10 @@ class CalendarController extends Controller
             $employeeProfile = $user->getEmployeeProfile();
             $currentUserProfileId = $employeeProfile->id;
             if ($employeeProfile && $employeeProfile->branch_id) {
-                $events = CalendarEvent::where('approval_status', 'approved')->where(function($query) use ($employeeProfile) {
-                    $query->where('branch_id', $employeeProfile->branch_id)
-                          ->orWhereNull('branch_id');
-                })->get();
+                $events = CalendarEvent::with(['branch', 'branches'])
+                    ->visibleToBranch($employeeProfile->branch_id)
+                    ->where('approval_status', 'approved')
+                    ->get();
 
                 // Show all branch leaves for employees
                 $leaveRequests = LeaveRequest::with('employeeProfile')
@@ -393,5 +361,40 @@ class CalendarController extends Controller
         }
 
         return $events->sortBy('event_date')->values();
+    }
+
+    private function validateEventData(Request $request, $user): array
+    {
+        $rules = [
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'event_date' => 'required|date|after_or_equal:today',
+            'event_type' => 'required|in:activity,holiday,suspension',
+            'start_time' => 'nullable|required_if:event_type,activity|required_with:end_time|date_format:H:i',
+            'end_time' => 'nullable|required_if:event_type,activity|required_with:start_time|date_format:H:i|after:start_time',
+        ];
+
+        if ($user->isSuperAdmin()) {
+            $rules += [
+                'branch_scope' => 'required|in:all,selected',
+                'branch_ids' => 'required_if:branch_scope,selected|array|min:1',
+                'branch_ids.*' => 'required|integer|distinct|exists:branches,id',
+            ];
+        }
+
+        $validated = $request->validate($rules);
+        if ($user->isSuperAdmin()) {
+            $branchIds = ($validated['branch_scope'] ?? null) === 'selected'
+                ? array_map('intval', $validated['branch_ids'])
+                : [];
+        } else {
+            $branchId = $user->getEffectiveBranchId();
+            abort_if(!$branchId, 403, 'Your account is not assigned to a branch.');
+            $branchIds = [$branchId];
+        }
+
+        $validated['branch_ids'] = $branchIds;
+
+        return $validated;
     }
 }

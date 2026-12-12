@@ -119,7 +119,11 @@
                                             </div>
                                         </td>
                                         <td>
-                                            <?php if($event->branch): ?>
+                                            <?php if($event->branches->isNotEmpty()): ?>
+                                                <?php $__currentLoopData = $event->branches; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $branch): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                                    <span class="badge bg-info"><?php echo e($branch->branch_name); ?></span>
+                                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                            <?php elseif($event->branch): ?>
                                                 <span class="badge bg-info"><?php echo e($event->branch->branch_name); ?></span>
                                             <?php else: ?>
                                                 <span class="badge bg-secondary">All Branches</span>

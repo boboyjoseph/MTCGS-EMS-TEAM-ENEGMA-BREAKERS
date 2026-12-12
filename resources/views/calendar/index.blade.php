@@ -119,7 +119,11 @@
                                             </div>
                                         </td>
                                         <td>
-                                            @if($event->branch)
+                                            @if($event->branches->isNotEmpty())
+                                                @foreach($event->branches as $branch)
+                                                    <span class="badge bg-info">{{ $branch->branch_name }}</span>
+                                                @endforeach
+                                            @elseif($event->branch)
                                                 <span class="badge bg-info">{{ $event->branch->branch_name }}</span>
                                             @else
                                                 <span class="badge bg-secondary">All Branches</span>

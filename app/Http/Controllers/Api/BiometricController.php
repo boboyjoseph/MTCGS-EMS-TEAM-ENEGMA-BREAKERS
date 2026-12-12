@@ -1653,12 +1653,7 @@ class BiometricController extends Controller
             ->approved()
             ->whereDate('event_date', '>=', $startDate->toDateString())
             ->whereDate('event_date', '<=', $endDate->toDateString())
-            ->where(function ($query) use ($device) {
-                $query->whereNull('branch_id');
-                if ($device->branch_id !== null) {
-                    $query->orWhere('branch_id', $device->branch_id);
-                }
-            })
+            ->visibleToBranch($device->branch_id)
             ->orderBy('event_date')
             ->pluck('event_date')
             ->map(fn ($date) => \Carbon\Carbon::parse($date)->toDateString())

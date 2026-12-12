@@ -85,44 +85,13 @@
                             <div class="col-12 form-text">Required for activities. Leave both blank for all-day holidays or suspensions.</div>
                         </div>
 
-                        <div class="mb-3">
-                            <label for="branch_id" class="form-label fw-bold">Branch</label>
-                            @php
-                                $adminProfile = Auth::user()->getAdminProfile();
-                                $isSuperAdmin = Auth::user()->isSuperAdmin();
-                            @endphp
-
-                            @if($isSuperAdmin)
-                                <!-- Super Admin can choose any branch or all branches -->
-                                <select class="form-select @error('branch_id') is-invalid @enderror"
-                                        id="branch_id" name="branch_id">
-                                    <option value="">All Branches (School-wide)</option>
-                                    @foreach($branches as $branch)
-                                        <option value="{{ $branch->id }}" {{ old('branch_id', $calendarEvent->branch_id) == $branch->id ? 'selected' : '' }}>
-                                            {{ $branch->branch_name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                <div class="form-text">Leave empty if this event applies to all branches</div>
-                            @else
-                                <!-- Regular Admin is automatically assigned to their branch -->
-                                @if($adminProfile && $adminProfile->branch)
-                                    <input type="hidden" name="branch_id" value="{{ $adminProfile->branch_id }}">
-                                    <div class="form-control-plaintext bg-light p-2 rounded">
-                                        <strong>{{ $adminProfile->branch->branch_name }}</strong>
-                                        <small class="text-muted d-block">This event will be visible only to users from your branch</small>
-                                    </div>
-                                @else
-                                    <div class="alert alert-warning">
-                                        <i class="fas fa-exclamation-triangle me-2"></i>
-                                        Your admin profile is not properly configured with a branch. Please contact system administrator.
-                                    </div>
-                                @endif
-                            @endif
-                            @error('branch_id')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
+                        @php
+                            $defaultBranchIds = $calendarEvent->branches->isNotEmpty()
+                                ? $calendarEvent->branches->pluck('id')->all()
+                                : ($calendarEvent->branch_id ? [(int) $calendarEvent->branch_id] : []);
+                            $defaultBranchScope = $defaultBranchIds ? 'selected' : 'all';
+                        @endphp
+                        @include('calendar._branch_assignment', compact('defaultBranchScope', 'defaultBranchIds'))
 
                         <div class="mb-4">
                             <label for="description" class="form-label fw-bold">Description</label>

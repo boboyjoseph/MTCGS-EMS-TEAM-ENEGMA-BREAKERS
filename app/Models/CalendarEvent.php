@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class CalendarEvent extends Model
 {
@@ -36,6 +37,12 @@ class CalendarEvent extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function branches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class, 'calendar_event_branch')
+            ->withTimestamps();
+    }
+
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by');
@@ -64,6 +71,20 @@ class CalendarEvent extends Model
     public function scopeForBranch($query, $branchId)
     {
         return $query->where('branch_id', $branchId);
+    }
+
+    public function scopeVisibleToBranch($query, ?int $branchId)
+    {
+        return $query->where(function ($visibility) use ($branchId) {
+            $visibility->where(function ($global) {
+                $global->whereNull('branch_id')->whereDoesntHave('branches');
+            });
+
+            if ($branchId !== null) {
+                $visibility->orWhere('branch_id', $branchId)
+                    ->orWhereHas('branches', fn ($branches) => $branches->whereKey($branchId));
+            }
+        });
     }
 
     public function scopeUpcoming($query)
