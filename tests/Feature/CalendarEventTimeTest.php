@@ -42,8 +42,19 @@ class CalendarEventTimeTest extends TestCase
         $this->actingAs($admin)
             ->get(route('calendar.calendar'))
             ->assertOk()
+            ->assertSee('calendarWidgetToggle')
             ->assertSee($date.'T09:00')
             ->assertSee($date.'T11:30');
+
+        $this->actingAs($admin)
+            ->getJson(route('calendar.calendar', ['start' => $date, 'end' => $date]))
+            ->assertOk()
+            ->assertJsonFragment([
+                'title' => 'School Program',
+                'start' => $date,
+                'type' => 'activity',
+                'time' => '9:00 AM',
+            ]);
     }
 
     public function test_activity_time_range_must_be_valid_and_end_after_start(): void

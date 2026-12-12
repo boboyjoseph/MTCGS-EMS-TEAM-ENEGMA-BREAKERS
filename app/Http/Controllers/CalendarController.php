@@ -207,7 +207,7 @@ class CalendarController extends Controller
         return redirect()->route('calendar.index')->with('success', 'Calendar event approved successfully.');
     }
 
-    public function calendar()
+    public function calendar(Request $request)
     {
         $user = Auth::user();
         $events = collect();
@@ -279,6 +279,71 @@ class CalendarController extends Controller
         }
 
         $events = $this->appendConfiguredHolidays($events);
+
+        if ($request->expectsJson()) {
+            $range = $request->validate([
+                'start' => 'required|date',
+                'end' => 'required|date|after_or_equal:start',
+            ]);
+            $rangeStart = Carbon::parse($range['start'])->startOfDay();
+            $rangeEnd = Carbon::parse($range['end'])->startOfDay();
+            abort_if($rangeStart->diffInDays($rangeEnd) > 42, 422);
+
+            $widgetEvents = $events
+                ->filter(fn ($event) => $event->event_date->between($rangeStart, $rangeEnd))
+                ->map(fn ($event) => [
+                    'title' => $event->title,
+                    'start' => $event->event_date->toDateString(),
+                    'type' => $event->event_type,
+                    'time' => $event->start_time
+                        ? Carbon::parse($event->start_time)->format('g:i A')
+                        : null,
+                ]);
+
+            foreach ($leaveRequests as $leave) {
+                if ($leave->start_date->gt($rangeEnd) || $leave->end_date->lt($rangeStart)) {
+                    continue;
+                }
+
+                $widgetEvents->push([
+                    'title' => 'Leave: ' . ($leave->employeeProfile?->full_name ?? 'Employee'),
+                    'start' => max($leave->start_date->toDateString(), $rangeStart->toDateString()),
+                    'end' => min($leave->end_date->toDateString(), $rangeEnd->toDateString()),
+                    'type' => 'leave',
+                    'time' => null,
+                ]);
+            }
+
+            if ($user->role === 'employee' && $employeeProfile = $user->getEmployeeProfile()) {
+                $employeeProfile->loadMissing('shifts', 'shift');
+                $assignedShifts = $employeeProfile->shifts;
+                if ($assignedShifts->isEmpty() && $employeeProfile->shift) {
+                    $assignedShifts = collect([$employeeProfile->shift]);
+                }
+
+                for ($day = $rangeStart->copy(); $day->lte($rangeEnd); $day->addDay()) {
+                    $weekday = $day->format('D');
+                    foreach ($assignedShifts as $shift) {
+                        $workingDays = collect($shift->working_days_list)
+                            ->map(fn ($workingDay) => ucfirst(substr(trim($workingDay), 0, 3)));
+
+                        if (!$workingDays->contains($weekday)) {
+                            continue;
+                        }
+
+                        $widgetEvents->push([
+                            'title' => 'Schedule: ' . ($shift->class_code ?: $shift->name),
+                            'start' => $day->toDateString(),
+                            'type' => 'schedule',
+                            'time' => Carbon::parse($shift->start_time)->format('g:i A')
+                                . ' - ' . Carbon::parse($shift->end_time)->format('g:i A'),
+                        ]);
+                    }
+                }
+            }
+
+            return response()->json(['events' => $widgetEvents->values()]);
+        }
 
         return view('calendar.calendar', compact('events', 'leaveRequests', 'currentUserProfileId'));
     }
