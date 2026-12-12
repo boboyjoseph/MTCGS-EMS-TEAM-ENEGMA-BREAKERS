@@ -282,7 +282,7 @@ branchSelect?.addEventListener('change', async (event) => {
         if (!response.ok) throw new Error('The local MTCGS app is not available.');
 
         const device = await response.json();
-        if (!device.success) throw new Error('The installed app has incomplete device settings.');
+        if (!device.success) throw new Error(device.message || 'The connected kiosk hardware could not be detected.');
 
         const values = {
             device_name: device.deviceName,
@@ -308,9 +308,11 @@ branchSelect?.addEventListener('change', async (event) => {
             }
         }
 
-        discoveryStatus.textContent = `Device details detected from the ${device.branch} desktop app.`;
+        discoveryStatus.textContent = `Detected the connected ${device.branch} scanner and active network adapter. Device details were filled automatically.`;
     } catch (error) {
-        discoveryStatus.textContent = 'Open Attendance or Enrollment on this kiosk PC to auto-fill device details. If asked, allow local network access.';
+        discoveryStatus.textContent = error.message === 'Failed to fetch'
+            ? 'Open Attendance or Enrollment on this kiosk PC, allow local network access if asked, then refresh this page.'
+            : error.message;
     }
 })();
 </script>
