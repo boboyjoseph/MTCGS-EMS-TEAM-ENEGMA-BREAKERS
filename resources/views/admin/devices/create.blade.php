@@ -241,10 +241,10 @@
                             </button>
                         </div>
                         <div class="col-12 device-location-check">
-                            <input type="hidden" name="location_check_enabled" value="0">
-                            <input type="checkbox" name="location_check_enabled" id="location_check_enabled" class="form-check-input" value="1" {{ old('location_check_enabled', false) ? 'checked' : '' }}>
+                            <input type="hidden" name="location_check_enabled" value="1">
+                            <input type="checkbox" id="location_check_enabled" class="form-check-input" value="1" checked disabled>
                             <label for="location_check_enabled" class="form-check-label">Require GPS for attendance and fingerprint enrollment</label>
-                            <small class="d-block text-muted">When enabled, the Attendance and Enrollment apps must send a fresh Windows location fix inside this radius.</small>
+                            <small class="d-block text-muted">Required for every kiosk. The server verifies each signed, fresh location against this radius.</small>
                         </div>
                         <div class="col-12">
                             <label for="notes" class="form-label">Notes</label>

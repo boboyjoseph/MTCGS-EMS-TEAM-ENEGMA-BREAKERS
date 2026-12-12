@@ -73,6 +73,10 @@ class DeviceCredentialRecoveryTest extends TestCase
             'device_type' => 'biometric_scanner',
             'branch_id' => $branch->id,
             'status' => 'active',
+            'location_check_enabled' => true,
+            'latitude' => 13.4316031,
+            'longitude' => 123.5145408,
+            'radius_meters' => 200,
         ]);
 
         $device = Device::where('serial_number', 'NEW-BRANCH-SCANNER-01')->firstOrFail();
@@ -105,6 +109,72 @@ class DeviceCredentialRecoveryTest extends TestCase
             ->assertDontSee('San Nicolas, Iriga City, Camarines Sur')
             ->assertDontSee('13.433153')
             ->assertDontSee('123.411049');
+    }
+
+    public function test_device_registration_rejects_a_disabled_or_unconfigured_geofence(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-GPS-REQUIRED',
+            'branch_name' => 'GPS Required Branch',
+            'address' => 'GPS Required Address',
+        ]);
+        $admin = User::create([
+            'name' => 'GPS Required Admin',
+            'email' => 'gps.required.admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.devices.create'))
+            ->post(route('admin.devices.store'), [
+                'mac_address' => 'AA:BB:CC:DD:EE:82',
+                'serial_number' => 'GPS-REQUIRED-SCANNER-01',
+                'laptop_mac_address' => 'GPS-REQUIRED-DEVICE-01',
+                'device_name' => 'GPS Required Kiosk',
+                'device_type' => 'biometric_scanner',
+                'branch_id' => $branch->id,
+                'status' => 'active',
+                'location_check_enabled' => '0',
+            ])
+            ->assertSessionHasErrors(['location_check_enabled', 'latitude', 'longitude', 'radius_meters']);
+
+        $this->assertDatabaseMissing('devices', ['serial_number' => 'GPS-REQUIRED-SCANNER-01']);
+
+        $device = Device::create([
+            'mac_address' => 'AA-BB-CC-DD-EE-83',
+            'serial_number' => 'GPS-REQUIRED-EDIT-01',
+            'api_secret' => str_repeat('gps-edit-', 8),
+            'device_name' => 'GPS Required Edit Kiosk',
+            'device_type' => 'biometric_scanner',
+            'branch_id' => $branch->id,
+            'status' => 'active',
+            'location_check_enabled' => true,
+            'latitude' => 13.4316031,
+            'longitude' => 123.5145408,
+            'radius_meters' => 200,
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.devices.edit', $device))
+            ->put(route('admin.devices.update', $device), [
+                'mac_address' => 'AA:BB:CC:DD:EE:83',
+                'serial_number' => $device->serial_number,
+                'laptop_mac_address' => 'GPS-REQUIRED-DEVICE-EDIT-01',
+                'device_name' => $device->device_name,
+                'device_type' => $device->device_type,
+                'branch_id' => $branch->id,
+                'status' => 'active',
+                'location_check_enabled' => '0',
+            ])
+            ->assertSessionHasErrors(['location_check_enabled', 'latitude', 'longitude', 'radius_meters']);
+
+        $this->assertTrue($device->fresh()->location_check_enabled);
     }
 
     public function test_deleting_a_device_clears_only_its_branch_fingerprint_templates(): void

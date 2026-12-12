@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\AttendanceLog;
 use App\Models\EmployeeProfile;
 use App\Models\User;
+use App\Services\AttendanceLocationVerifier;
 use App\Services\BiometricDeviceAuthenticator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -42,13 +43,17 @@ class ApiBiometricEndpointSecurityTest extends TestCase
             'fingerprint_data' => $fingerprint,
             'device_serial' => $device->serial_number,
             'mac_address' => 'AA:BB:CC:DD:EE:41',
+            'gps_latitude' => '14.5995',
+            'gps_longitude' => '120.9842',
+            'gps_accuracy' => '5',
+            'gps_timestamp' => now()->toIso8601String(),
             'timestamp' => $timestamp ?? now()->toIso8601String(),
             'nonce' => $nonce,
         ];
         $request = Request::create('/api/attendance/clock', 'POST', $payload);
         $payload['signature'] = hash_hmac(
             'sha256',
-            app(BiometricDeviceAuthenticator::class)->signingPayload($request),
+            app(BiometricDeviceAuthenticator::class)->signingPayload($request, true),
             self::DEVICE_SECRET
         );
 
@@ -158,6 +163,10 @@ class ApiBiometricEndpointSecurityTest extends TestCase
             'device_name' => 'Secure Clock Test Scanner',
             'device_type' => 'computer',
             'branch_id' => $branch->id,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 100,
+            'location_check_enabled' => true,
             'status' => 'active',
         ]);
 
@@ -320,6 +329,29 @@ class ApiBiometricEndpointSecurityTest extends TestCase
             'employee_profile_id' => $employee->id,
             'attendance_date' => now()->toDateString(),
         ]);
+    }
+
+    public function test_attendance_location_verifier_fails_closed_when_gps_is_disabled(): void
+    {
+        $branch = $this->makeBranch('BR-GPS-DISABLED', 'GPS Disabled Branch');
+        $device = Device::create([
+            'mac_address' => 'AA-BB-CC-DD-EE-49',
+            'serial_number' => 'GPS-DISABLED-SERIAL-01',
+            'api_secret' => self::DEVICE_SECRET,
+            'device_name' => 'GPS Disabled Test Device',
+            'device_type' => 'computer',
+            'branch_id' => $branch->id,
+            'status' => 'active',
+            'location_check_enabled' => false,
+        ]);
+
+        $result = app(AttendanceLocationVerifier::class)->validate(
+            Request::create('/api/attendance/clock', 'POST'),
+            $device
+        );
+
+        $this->assertSame(503, $result['code']);
+        $this->assertStringContainsString('GPS verification is required', $result['error']);
     }
 
     public function test_fingerprint_enrollment_rejects_a_registered_device_outside_its_gps_radius(): void

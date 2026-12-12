@@ -43,7 +43,10 @@ class AttendanceLocationVerifier
     ): ?array
     {
         if (! $device->location_check_enabled) {
-            return null;
+            return [
+                'error' => 'GPS verification is required for this kiosk. Ask an administrator to configure its school coordinates and radius.',
+                'code' => 503,
+            ];
         }
 
         if ($device->latitude === null || $device->longitude === null || (int) $device->radius_meters < 1) {
