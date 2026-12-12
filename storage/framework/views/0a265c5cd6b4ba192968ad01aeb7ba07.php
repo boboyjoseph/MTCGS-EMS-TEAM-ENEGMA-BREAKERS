@@ -189,7 +189,7 @@
                         <th class="text-center table-hide-mobile">Time-In</th>
                         <th class="text-center table-hide-mobile">Time-Out</th>
                         <th class="text-center">Status</th>
-                        <th class="text-center table-hide-mobile">Source</th>
+                        <th class="text-center table-hide-mobile">Biometric / Device</th>
                         <th class="text-center">Late/OT</th>
                     </tr>
                 </thead>
@@ -225,9 +225,23 @@
                         </td>
                         <td class="text-center table-hide-mobile">
                             <?php if($att['verification_method'] === 'fingerprint'): ?>
-                                <span class="badge bg-info text-dark">FP</span>
+                                <span class="badge bg-info text-dark">Fingerprint</span>
                             <?php else: ?>
                                 <span class="badge bg-secondary"><?php echo e(substr(ucfirst($att['verification_method'] ?? 'manual'), 0, 1)); ?></span>
+                            <?php endif; ?>
+                            <?php if(!empty($att['device_name']) || !empty($att['device_serial_number'])): ?>
+                                <small class="d-block text-muted mt-1">
+                                    <?php echo e($att['device_name'] ?: 'Registered device'); ?>
+
+                                    <?php if(!empty($att['device_serial_number'])): ?> · S/N <?php echo e($att['device_serial_number']); ?> <?php endif; ?>
+                                </small>
+                            <?php endif; ?>
+                            <?php if(!empty($att['gps_recorded_at'])): ?>
+                                <small class="d-block text-success mt-1" title="GPS fix accepted by the configured device geofence">
+                                    <i class="fas fa-location-dot" aria-hidden="true"></i>
+                                    GPS verified<?php echo e($att['gps_accuracy'] !== null ? ' (±' . round((float) $att['gps_accuracy']) . ' m)' : ''); ?>
+
+                                </small>
                             <?php endif; ?>
                         </td>
                         <td class="text-center">

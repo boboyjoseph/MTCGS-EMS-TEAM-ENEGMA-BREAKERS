@@ -24,6 +24,12 @@ class BiometricDeviceMetadataTest extends TestCase
 
     private const DEVICE_SECRET = 'test-biometric-device-secret-for-signed-requests';
 
+    protected function tearDown(): void
+    {
+        $this->travelBack();
+        parent::tearDown();
+    }
+
     private function legacySignature(array $payload): string
     {
         return hash_hmac('sha256', implode('|', [
@@ -62,6 +68,12 @@ class BiometricDeviceMetadataTest extends TestCase
             $values[] = $payload['fingerprint_scope'];
         }
         $values[] = $payload['reader_id'] ?? null;
+        $gpsFields = ['gps_latitude', 'gps_longitude', 'gps_accuracy', 'gps_timestamp'];
+        if (collect($gpsFields)->contains(fn ($field) => array_key_exists($field, $payload))) {
+            foreach ($gpsFields as $field) {
+                $values[] = $payload[$field] ?? null;
+            }
+        }
         $payload['signature'] = hash_hmac(
             'sha256',
             implode('|', array_map(static fn ($value) => is_scalar($value) ? (string) $value : '', $values)),
@@ -133,6 +145,98 @@ class BiometricDeviceMetadataTest extends TestCase
             'employee_profile_id' => $employee->id,
             'attendance_date' => now()->toDateString(),
         ]);
+    }
+
+    public function test_attendance_automatically_records_fingerprint_device_and_verified_gps(): void
+    {
+        $this->travelTo(now()->setTime(9, 0));
+        $branch = Branch::create([
+            'branch_code' => 'BR-AUTO-BIOMETRIC',
+            'branch_name' => 'Automatic Biometric Branch',
+            'address' => 'Automatic Biometric Address',
+        ]);
+        $user = User::create([
+            'name' => 'Automatic Attendance Employee',
+            'email' => 'automatic-attendance@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $fingerprint = base64_encode(str_repeat('registered-fingerprint-template', 5));
+        $employee = EmployeeProfile::create([
+            'user_id' => $user->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-AUTO-BIOMETRIC',
+            'first_name' => 'Automatic',
+            'last_name' => 'Attendance',
+            'position' => 'Staff',
+            'date_hired' => now(),
+            'fingerprint_template' => $fingerprint,
+            'is_fingerprint_registered' => true,
+        ]);
+        $device = Device::create([
+            'mac_address' => 'AA:BB:CC:DD:EE:91',
+            'laptop_mac_address' => 'AUTO-BIOMETRIC-DEVICE-01',
+            'serial_number' => 'J62OE23640',
+            'reader_id' => '70315bbe-3635-8b41-b4af-04a0bcd6e941',
+            'api_secret' => self::DEVICE_SECRET,
+            'device_name' => 'Auto Detection Test Scanner',
+            'device_type' => 'computer',
+            'branch_id' => $branch->id,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 250,
+            'location_check_enabled' => true,
+            'status' => 'active',
+        ]);
+        $timestamp = now()->toIso8601String();
+        $payload = $this->signedDevicePayload([
+            'fingerprint_data' => $fingerprint,
+            'device_serial' => $device->serial_number,
+            'reader_id' => $device->reader_id,
+            'wifi_mac' => 'AA:BB:CC:DD:EE:91',
+            'device_id' => $device->laptop_mac_address,
+            'mac_address' => 'AA:BB:CC:DD:EE:91',
+            'timestamp' => $timestamp,
+            'nonce' => 'auto-device-gps-attendance',
+            'gps_latitude' => '14.5995',
+            'gps_longitude' => '120.9842',
+            'gps_accuracy' => '5',
+            'gps_timestamp' => $timestamp,
+        ], 'POST', '/api/biometric/process');
+
+        $this->actingAs($user);
+        $response = (new BiometricController())->processAttendance(
+            Request::create('/api/biometric/process', 'POST', $payload)
+        );
+
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+        $attendance = AttendanceLog::query()
+            ->where('employee_profile_id', $employee->id)
+            ->whereDate('attendance_date', today())
+            ->firstOrFail();
+        $this->assertSame('fingerprint', $attendance->verification_method);
+        $this->assertSame($device->id, $attendance->device_id);
+        $this->assertSame($device->serial_number, $attendance->device_serial_number);
+        $this->assertEqualsWithDelta(14.5995, (float) $attendance->gps_latitude, 0.0000001);
+        $this->assertEqualsWithDelta(120.9842, (float) $attendance->gps_longitude, 0.0000001);
+        $this->assertSame(5.0, (float) $attendance->gps_accuracy);
+        $this->assertNotNull($attendance->gps_timestamp);
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+        ]);
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSeeText('Fingerprint')
+            ->assertSeeText('Auto Detection Test Scanner')
+            ->assertSeeText('J62OE23640')
+            ->assertSeeText('GPS verified');
     }
 
     public function test_admin_biometric_page_renders_profile_data_without_blade_parse_error(): void

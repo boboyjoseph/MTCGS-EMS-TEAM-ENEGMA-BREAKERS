@@ -70,7 +70,7 @@ class DashboardController extends Controller
             $branchName = 'All Branches';
             
             // Get recent attendance records (limit to 5 most recent) - ACTIVE employees only
-            $recentAttendance = AttendanceLog::with('employeeProfile')
+            $recentAttendance = AttendanceLog::with(['employeeProfile', 'device'])
                 ->whereHas('employeeProfile')
                 ->whereHas('employeeProfile.user', function($q) {
                     $q->where('is_active', true);
@@ -98,6 +98,10 @@ class DashboardController extends Controller
                         'late_minutes' => \App\Models\DTR::normalizeLateMinutesForLog($log),
                         'overtime_hours' => (float)($log->overtime_hours ?? 0),
                         'verification_method' => $log->verification_method ?? 'manual',
+                        'device_name' => $log->device?->device_name,
+                        'device_serial_number' => $log->device_serial_number ?? $log->device?->serial_number,
+                        'gps_accuracy' => $log->gps_timestamp ? $log->gps_accuracy : null,
+                        'gps_recorded_at' => $log->gps_timestamp?->format('h:i A'),
                     ];
                 })->toArray();
             
@@ -174,7 +178,7 @@ class DashboardController extends Controller
             }
             
             // Get recent attendance records for the branch (limit to 5 most recent)
-            $recentAttendance = AttendanceLog::with('employeeProfile')
+            $recentAttendance = AttendanceLog::with(['employeeProfile', 'device'])
                 ->whereHas('employeeProfile', function($q) use ($branchId) {
                     $q->where('branch_id', $branchId);
                 })
@@ -204,6 +208,10 @@ class DashboardController extends Controller
                         'late_minutes' => \App\Models\DTR::normalizeLateMinutesForLog($log),
                         'overtime_hours' => (float)($log->overtime_hours ?? 0),
                         'verification_method' => $log->verification_method ?? 'manual',
+                        'device_name' => $log->device?->device_name,
+                        'device_serial_number' => $log->device_serial_number ?? $log->device?->serial_number,
+                        'gps_accuracy' => $log->gps_timestamp ? $log->gps_accuracy : null,
+                        'gps_recorded_at' => $log->gps_timestamp?->format('h:i A'),
                     ];
                 })->toArray();
             
@@ -362,7 +370,7 @@ class DashboardController extends Controller
             }
             
             // Get recent attendance records for the branch (limit to 5 most recent)
-            $recentAttendance = AttendanceLog::with('employeeProfile')
+            $recentAttendance = AttendanceLog::with(['employeeProfile', 'device'])
                 ->whereHas('employeeProfile', function($q) use ($branchId) {
                     $q->where('branch_id', $branchId);
                 })
@@ -389,6 +397,10 @@ class DashboardController extends Controller
                         'late_minutes' => \App\Models\DTR::normalizeLateMinutesForLog($log),
                         'overtime_hours' => (float)($log->overtime_hours ?? 0),
                         'verification_method' => $log->verification_method ?? 'manual',
+                        'device_name' => $log->device?->device_name,
+                        'device_serial_number' => $log->device_serial_number ?? $log->device?->serial_number,
+                        'gps_accuracy' => $log->gps_timestamp ? $log->gps_accuracy : null,
+                        'gps_recorded_at' => $log->gps_timestamp?->format('h:i A'),
                     ];
                 })->toArray();
             

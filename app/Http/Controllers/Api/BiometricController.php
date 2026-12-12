@@ -322,7 +322,7 @@ class BiometricController extends Controller
         return $device;
     }
 
-    private function attachDeviceMetadata(AttendanceLog $attendance, ?Device $device): void
+    private function attachDeviceMetadata(AttendanceLog $attendance, ?Device $device, ?Request $request = null): void
     {
         if (!$device) {
             return;
@@ -332,6 +332,12 @@ class BiometricController extends Controller
         $attendance->device_mac_address = $device->mac_address;
         $attendance->device_serial_number = $device->serial_number;
         $attendance->location = $device->location;
+        if ($request && $device->location_check_enabled) {
+            $attendance->gps_latitude = $request->input('gps_latitude');
+            $attendance->gps_longitude = $request->input('gps_longitude');
+            $attendance->gps_accuracy = $request->input('gps_accuracy');
+            $attendance->gps_timestamp = $request->input('gps_timestamp');
+        }
         $device->updateLastUsed();
     }
 
@@ -352,6 +358,10 @@ class BiometricController extends Controller
             'timestamp' => 'required|string',
             'nonce' => 'required|string|max:100',
             'signature' => 'required|string|size:64',
+            'gps_latitude' => 'nullable|numeric|between:-90,90',
+            'gps_longitude' => 'nullable|numeric|between:-180,180',
+            'gps_accuracy' => 'nullable|numeric|min:0',
+            'gps_timestamp' => 'nullable|date',
         ]);
 
         $deviceValidation = $this->validateDeviceIdentity($request);
@@ -481,7 +491,7 @@ class BiometricController extends Controller
         $attendance->verification_method = 'fingerprint';
         
         // Store MAC address if provided (Admin Attendance)
-        $this->attachDeviceMetadata($attendance, $device ?: $this->resolveDeviceFromRequest($request));
+        $this->attachDeviceMetadata($attendance, $device ?: $this->resolveDeviceFromRequest($request), $request);
         
         $attendance->save();
 
@@ -675,11 +685,7 @@ class BiometricController extends Controller
         $attendance->verification_method = 'fingerprint';
         
         // Store MAC address if provided (Finance Attendance)
-        $this->attachDeviceMetadata($attendance, $device);
-        $attendance->gps_latitude = $request->input('gps_latitude');
-        $attendance->gps_longitude = $request->input('gps_longitude');
-        $attendance->gps_accuracy = $request->input('gps_accuracy');
-        $attendance->gps_timestamp = $request->input('gps_timestamp');
+        $this->attachDeviceMetadata($attendance, $device, $request);
         
         $attendance->save();
 
@@ -1080,6 +1086,10 @@ class BiometricController extends Controller
             'timestamp' => 'required|string',
             'nonce' => 'required|string|max:100',
             'signature' => 'required|string|size:64',
+            'gps_latitude' => 'nullable|numeric|between:-90,90',
+            'gps_longitude' => 'nullable|numeric|between:-180,180',
+            'gps_accuracy' => 'nullable|numeric|min:0',
+            'gps_timestamp' => 'nullable|date',
         ]);
         
         $deviceValidation = $this->validateDeviceIdentity($request);
@@ -1241,7 +1251,7 @@ class BiometricController extends Controller
         $attendance->verification_method = 'fingerprint';
         
         // Store MAC address if provided (Employee Attendance)
-        $this->attachDeviceMetadata($attendance, $device);
+        $this->attachDeviceMetadata($attendance, $device, $request);
         
         $attendance->save();
 
@@ -1880,11 +1890,7 @@ class BiometricController extends Controller
         
         $attendance->verification_method = 'fingerprint';
         
-        $this->attachDeviceMetadata($attendance, $device);
-        $attendance->gps_latitude = $request->input('gps_latitude');
-        $attendance->gps_longitude = $request->input('gps_longitude');
-        $attendance->gps_accuracy = $request->input('gps_accuracy');
-        $attendance->gps_timestamp = $request->input('gps_timestamp');
+        $this->attachDeviceMetadata($attendance, $device, $request);
         
         $attendance->save();
 
