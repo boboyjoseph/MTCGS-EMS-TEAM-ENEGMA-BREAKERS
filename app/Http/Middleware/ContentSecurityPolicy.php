@@ -11,6 +11,10 @@ class ContentSecurityPolicy
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
+        $connectSource = "connect-src 'self'";
+        if ($request->is('admin/devices/create')) {
+            $connectSource .= ' http://127.0.0.1:18942';
+        }
 
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
@@ -22,7 +26,7 @@ class ContentSecurityPolicy
             "style-src 'self' 'unsafe-inline'",
             "font-src 'self' data:",
             "img-src 'self' data: blob: https:",
-            "connect-src 'self'",
+            $connectSource,
             "frame-src 'none'",
             "upgrade-insecure-requests",
         ]));

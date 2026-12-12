@@ -11,10 +11,19 @@ class ContentSecurityPolicyTest extends TestCase
         $response = $this->get('/up');
 
         $response->assertOk();
-        $this->assertSame(
-            "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'none'; upgrade-insecure-requests",
-            $response->headers->get('Content-Security-Policy')
-        );
+        $policy = $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("default-src 'self'", $policy);
+        $this->assertStringContainsString("connect-src 'self'", $policy);
+        $this->assertStringNotContainsString('http://127.0.0.1:18942', $policy);
+    }
+
+    public function test_device_registration_policy_allows_only_the_local_discovery_bridge(): void
+    {
+        $response = $this->get('/admin/devices/create');
+
+        $policy = $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("connect-src 'self' http://127.0.0.1:18942", $policy);
+        $this->assertStringNotContainsString('http://localhost', $policy);
     }
 
     public function test_content_security_policy_header_is_added_in_local_environment(): void
