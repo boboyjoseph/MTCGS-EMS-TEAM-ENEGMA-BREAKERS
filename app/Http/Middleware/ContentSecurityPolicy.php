@@ -15,6 +15,9 @@ class ContentSecurityPolicy
         if ($request->is('admin/devices/create')) {
             $connectSource .= ' http://127.0.0.1:18942';
         }
+        $geolocationPolicy = $request->is('admin/devices/create')
+            ? 'camera=(), microphone=(), geolocation=(self)'
+            : 'camera=(), microphone=(), geolocation=()';
 
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
@@ -35,7 +38,7 @@ class ContentSecurityPolicy
         $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+        $response->headers->set('Permissions-Policy', $geolocationPolicy);
 
         return $response;
     }

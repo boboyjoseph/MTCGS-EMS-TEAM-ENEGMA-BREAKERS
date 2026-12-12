@@ -229,6 +229,12 @@
                             <label for="radius_meters" class="form-label">Allowed Radius (meters)</label>
                             <input type="number" name="radius_meters" id="radius_meters" class="form-control" value="{{ old('radius_meters', 100) }}" min="1" max="10000">
                         </div>
+                        <div class="col-12 d-flex align-items-center justify-content-between gap-3 flex-wrap">
+                            <small id="device-geolocation-status" class="text-muted" role="status" aria-live="polite">Detecting this computer's location...</small>
+                            <button type="button" id="detect-device-location" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-location-crosshairs me-1"></i> Detect Current Location
+                            </button>
+                        </div>
                         <div class="col-12 device-location-check">
                             <input type="hidden" name="location_check_enabled" value="0">
                             <input type="checkbox" name="location_check_enabled" id="location_check_enabled" class="form-check-input" value="1" {{ old('location_check_enabled', false) ? 'checked' : '' }}>
@@ -258,6 +264,43 @@
 <script>
 const branchSelect = document.querySelector('#branch_id');
 const discoveryStatus = document.querySelector('#device-discovery-status');
+const geolocationStatus = document.querySelector('#device-geolocation-status');
+const latitudeInput = document.querySelector('#latitude');
+const longitudeInput = document.querySelector('#longitude');
+
+function detectDeviceLocation() {
+    if (!navigator.geolocation) {
+        geolocationStatus.textContent = 'This browser does not support location detection.';
+        return;
+    }
+
+    geolocationStatus.textContent = 'Waiting for browser location permission and a fresh GPS/network location...';
+    navigator.geolocation.getCurrentPosition((position) => {
+        const { latitude, longitude, accuracy } = position.coords;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+            geolocationStatus.textContent = 'The location service returned invalid coordinates. Try again.';
+            return;
+        }
+
+        if (!latitudeInput.value) latitudeInput.value = latitude.toFixed(7);
+        if (!longitudeInput.value) longitudeInput.value = longitude.toFixed(7);
+        geolocationStatus.textContent = `Location detected with approximately ${Math.round(accuracy)} m accuracy.`;
+    }, (error) => {
+        const messages = {
+            1: 'Location permission is blocked. Allow location for this site in Chrome, then try again.',
+            2: 'Location is unavailable. Enable Windows Location services or connect a location-capable device.',
+            3: 'Location detection timed out. Check Windows Location services and try again.',
+        };
+        geolocationStatus.textContent = messages[error.code] || 'Unable to detect location. Check browser and Windows location permissions.';
+    }, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 15000,
+    });
+}
+
+document.querySelector('#detect-device-location')?.addEventListener('click', detectDeviceLocation);
+detectDeviceLocation();
 
 branchSelect?.addEventListener('change', async (event) => {
     if (!event.target.value) return;

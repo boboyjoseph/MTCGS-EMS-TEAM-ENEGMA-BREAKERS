@@ -24,6 +24,7 @@ class ContentSecurityPolicyTest extends TestCase
         $policy = $response->headers->get('Content-Security-Policy');
         $this->assertStringContainsString("connect-src 'self' http://127.0.0.1:18942", $policy);
         $this->assertStringNotContainsString('http://localhost', $policy);
+        $this->assertSame('camera=(), microphone=(), geolocation=(self)', $response->headers->get('Permissions-Policy'));
     }
 
     public function test_content_security_policy_header_is_added_in_local_environment(): void
