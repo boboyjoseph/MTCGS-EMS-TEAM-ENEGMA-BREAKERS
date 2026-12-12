@@ -1751,9 +1751,7 @@
             });
         })();
     </script>
-    @if(request()->routeIs('leave.*', 'calendar.*', 'employee.schedule', 'admin.shifts.*'))
-        @include('calendar.widget')
-    @endif
+    @include('calendar.widget')
 
     <div id="appToastRegion" class="app-toast-region" aria-live="polite" aria-relevant="additions"></div>
     <script>

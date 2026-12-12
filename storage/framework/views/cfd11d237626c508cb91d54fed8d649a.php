@@ -1755,9 +1755,7 @@
             });
         })();
     </script>
-    <?php if(request()->routeIs('leave.*', 'calendar.*', 'employee.schedule', 'admin.shifts.*')): ?>
-        <?php echo $__env->make('calendar.widget', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
-    <?php endif; ?>
+    <?php echo $__env->make('calendar.widget', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
     <div id="appToastRegion" class="app-toast-region" aria-live="polite" aria-relevant="additions"></div>
     <script>

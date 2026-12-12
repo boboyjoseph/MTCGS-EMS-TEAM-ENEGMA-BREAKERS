@@ -55,6 +55,11 @@ class CalendarEventTimeTest extends TestCase
                 'type' => 'activity',
                 'time' => '9:00 AM',
             ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('calendarWidgetToggle');
     }
 
     public function test_activity_time_range_must_be_valid_and_end_after_start(): void
