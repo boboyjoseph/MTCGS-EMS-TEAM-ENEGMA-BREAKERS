@@ -347,7 +347,7 @@
             if (event.key === 'Escape' && !panel.hidden) closePanel();
         });
         document.addEventListener('click', (event) => {
-            if (!panel.hidden && !event.target.closest('#calendarWidget')) closePanel(false);
+            if (!panel.hidden && !event.composedPath().includes(widget)) closePanel(false);
         });
     })();
 </script>
