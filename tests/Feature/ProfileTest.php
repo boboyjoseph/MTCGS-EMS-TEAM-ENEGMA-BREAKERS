@@ -21,7 +21,11 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response
+            ->assertOk()
+            ->assertSee('New Password')
+            ->assertSee('Confirm New Password')
+            ->assertDontSee('Generate a strong password');
     }
 
     public function test_profile_success_notice_is_set_to_auto_dismiss(): void
