@@ -296,6 +296,12 @@ class DeviceCredentialRecoveryTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->get(route('admin.devices.index'))
+            ->assertOk()
+            ->assertSee('Saved fingerprint templates for')
+            ->assertDontSee('permanently cleared');
+
+        $this->actingAs($admin)
             ->deleteJson(route('admin.devices.destroy', $device))
             ->assertOk()
             ->assertJsonPath('success', true)

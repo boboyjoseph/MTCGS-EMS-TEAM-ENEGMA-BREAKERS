@@ -368,10 +368,10 @@ document.querySelectorAll('.device-status').forEach((select) => select.addEventL
 document.querySelectorAll('[data-delete-device]').forEach((form) => form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const branchName = form.dataset.branchName;
-    const resetNotice = branchName
-        ? `All saved fingerprint templates for ${branchName} will also be permanently cleared. Everyone in that branch must enroll again.`
-        : 'No branch is assigned, so no branch fingerprints will be cleared.';
-    if (!confirm(`Remove ${form.dataset.deviceName} and revoke its credential?\n\n${resetNotice}`)) return;
+    const preservationNotice = branchName
+        ? `Saved fingerprint templates for ${branchName} will be preserved. Only this device and its credential will be removed.`
+        : 'Fingerprint templates will not be changed. Only this device and its credential will be removed.';
+    if (!confirm(`Remove ${form.dataset.deviceName}?\n\n${preservationNotice}`)) return;
 
     try {
         const response = await fetch(form.action, { method: 'DELETE', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken } });
