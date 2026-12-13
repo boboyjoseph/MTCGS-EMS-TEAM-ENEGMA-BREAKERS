@@ -406,14 +406,16 @@ class EmployeeApprovalFlowTest extends TestCase
         $this->actingAs($hrAdmin)
             ->get(route('admin.verifications'))
             ->assertOk()
-            ->assertSee('Account Creation Approval');
+            ->assertSee('Account Creation Approval')
+            ->assertSee('Approve this employee account? The account will be activated and login credentials will be emailed.');
 
         Mail::fake();
         $employee = User::where('email', 'registered.employee@example.com')->firstOrFail();
 
         $this->actingAs($hrAdmin)
             ->post(route('admin.verify.approve', $employee))
-            ->assertStatus(302);
+            ->assertStatus(302)
+            ->assertSessionHas('success', 'Registration approved for Registered Employee. Login credentials have been sent to the employee email.');
 
         $this->assertDatabaseHas('users', [
             'id' => $employee->id,

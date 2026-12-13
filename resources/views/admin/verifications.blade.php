@@ -155,7 +155,7 @@
                             <button class="btn btn-sm btn-primary me-1" data-bs-toggle="modal" data-bs-target="#viewModal{{ $user->id }}">View</button>
                             <form action="{{ route('admin.verify.approve', $user->id) }}" method="POST" class="d-inline">
                                 @csrf
-                                <button class="btn btn-sm btn-success me-1" onclick="return confirm('Approve?')">Approve</button>
+                                <button class="btn btn-sm btn-success me-1" onclick="return confirm('Approve this employee account? The account will be activated and login credentials will be emailed.')">Approve</button>
                             </form>
                             <button class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal{{ $user->id }}">Reject</button>
                         </td>
