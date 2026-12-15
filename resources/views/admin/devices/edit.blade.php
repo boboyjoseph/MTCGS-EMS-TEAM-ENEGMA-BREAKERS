@@ -122,7 +122,7 @@
 
                 <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2" role="status" aria-live="polite">
                     <span id="device-discovery-status">Checking whether this computer and connected reader match the registered device...</span>
-                    <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.0.exe') }}" class="btn btn-outline-primary btn-sm" download>
+                    <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.1.exe') }}" class="btn btn-outline-primary btn-sm" download>
                         <i class="fas fa-download me-1" aria-hidden="true"></i>Install discovery helper
                     </a>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="retry-device-discovery">

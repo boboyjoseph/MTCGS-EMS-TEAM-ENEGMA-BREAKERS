@@ -132,7 +132,7 @@
             The browser cannot read the computer MAC address or scanner serial, so enter those manually if the desktop app is unavailable.
             <span id="device-discovery-status" role="status" aria-live="polite">Checking for the local MTCGS desktop app...</span>
         </span>
-        <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.0.exe') }}" class="btn btn-outline-primary btn-sm" download>
+        <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.1.exe') }}" class="btn btn-outline-primary btn-sm" download>
             <i class="fas fa-download me-1" aria-hidden="true"></i>Install discovery helper
         </a>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="retry-device-discovery">
