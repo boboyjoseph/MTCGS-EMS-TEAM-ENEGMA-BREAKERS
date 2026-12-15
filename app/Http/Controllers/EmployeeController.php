@@ -6,6 +6,7 @@ use App\Models\EmployeeProfile;
 use App\Models\FinanceProfile;
 use App\Models\AdminProfile;
 use App\Models\Branch;
+use App\Models\FingerprintBackup;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -375,6 +376,26 @@ class EmployeeController extends Controller
                 ->where('branch_id', $branchFilter);  // ENFORCE strict branch isolation
 
             $employees = $query->orderBy('created_at', 'desc')->paginate(15);
+        }
+
+        $archiveItems = $employees instanceof \Illuminate\Contracts\Pagination\Paginator
+            ? $employees->getCollection()
+            : $employees;
+
+        $employeeNumbers = collect($archiveItems)->pluck('employee_number')->filter()->unique()->values();
+        $availableBackups = FingerprintBackup::query()
+            ->where('profile_type', EmployeeProfile::class)
+            ->whereIn('employee_number', $employeeNumbers)
+            ->whereNotNull('fingerprint_template')
+            ->where('fingerprint_template', '!=', '')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('employee_number');
+
+        foreach ($archiveItems as $item) {
+            $item->fingerprint_backup_available = $availableBackups->contains(
+                fn (FingerprintBackup $backup) => $backup->employee_number === $item->employee_number
+            );
         }
 
         $branches = Branch::all();
@@ -1091,6 +1112,60 @@ class EmployeeController extends Controller
         }
 
         return back()->with('success', 'Employee account restored successfully.');
+    }
+
+    public function restoreFingerprintBackup($id)
+    {
+        $actor = Auth::user();
+        abort_unless($actor && $actor->isSuperAdmin(), 403, 'Only Super Admins can restore fingerprint backups.');
+
+        $employee = EmployeeProfile::with('user')->findOrFail($id);
+        $backup = FingerprintBackup::query()
+            ->where('profile_type', EmployeeProfile::class)
+            ->where('employee_number', $employee->employee_number)
+            ->where(function ($query) use ($employee) {
+                $query->whereNull('branch_id')
+                    ->orWhere('branch_id', $employee->branch_id);
+            })
+            ->whereNotNull('fingerprint_template')
+            ->where('fingerprint_template', '!=', '')
+            ->latest('id')
+            ->first();
+
+        abort_unless($backup, 404, 'No fingerprint backup was found for this employee.');
+
+        $currentTemplate = trim((string) ($employee->fingerprint_template ?? ''));
+        abort_if(
+            $currentTemplate !== '' && strtolower($currentTemplate) !== 'null',
+            409,
+            'This employee already has a fingerprint. Restore is blocked to prevent overwriting it.'
+        );
+
+        DB::transaction(function () use ($employee, $backup, $actor): void {
+            $employee->update([
+                'fingerprint_template' => $backup->fingerprint_template,
+                'is_fingerprint_registered' => true,
+            ]);
+
+            FingerprintBackup::create([
+                'profile_type' => EmployeeProfile::class,
+                'profile_id' => $employee->id,
+                'user_id' => $employee->user_id,
+                'branch_id' => $employee->branch_id,
+                'employee_number' => $employee->employee_number,
+                'first_name' => $employee->first_name,
+                'last_name' => $employee->last_name,
+                'fingerprint_template' => $backup->fingerprint_template,
+                'is_fingerprint_registered' => true,
+                'action' => 'restored',
+                'reason' => 'Fingerprint backup restored to employee profile',
+                'backed_up_by' => $actor->id,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+        });
+
+        return back()->with('success', 'Fingerprint backup restored successfully.');
     }
 
     public function permanentlyDeleteArchived($id)

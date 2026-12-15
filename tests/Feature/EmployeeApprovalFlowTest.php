@@ -834,6 +834,73 @@ class EmployeeApprovalFlowTest extends TestCase
         }
     }
 
+    public function test_super_admin_can_restore_fingerprint_backup_to_archived_employee(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-FINGERPRINT-RESTORE',
+            'branch_name' => 'Fingerprint Restore Branch',
+            'address' => 'Fingerprint Restore Address',
+        ]);
+        $admin = User::create([
+            'name' => 'Fingerprint Restore Admin',
+            'email' => 'fingerprint-restore-admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $employeeUser = User::create([
+            'name' => 'Fingerprint Restore Employee',
+            'email' => 'fingerprint-restore-employee@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+            'is_active' => false,
+            'is_verified' => true,
+            'id_verification_status' => 'rejected',
+        ]);
+        $employee = \App\Models\EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-FINGERPRINT-RESTORE',
+            'first_name' => 'Fingerprint',
+            'last_name' => 'Restore',
+            'position' => 'Teacher',
+            'date_hired' => now()->toDateString(),
+        ]);
+        \App\Models\FingerprintBackup::create([
+            'profile_type' => \App\Models\EmployeeProfile::class,
+            'profile_id' => $employee->id,
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => $employee->employee_number,
+            'first_name' => $employee->first_name,
+            'last_name' => $employee->last_name,
+            'fingerprint_template' => 'saved-fingerprint-template',
+            'is_fingerprint_registered' => true,
+            'action' => 'permanently_deleted',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.employee-fingerprint-restore', $employee->id))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('employee_profiles', [
+            'id' => $employee->id,
+            'fingerprint_template' => 'saved-fingerprint-template',
+            'is_fingerprint_registered' => true,
+        ]);
+        $this->assertDatabaseHas('fingerprint_backups', [
+            'profile_id' => $employee->id,
+            'employee_number' => 'EMP-FINGERPRINT-RESTORE',
+            'action' => 'restored',
+        ]);
+    }
+
     public function test_permanent_delete_rejects_an_active_employee(): void
     {
         $branch = Branch::create([

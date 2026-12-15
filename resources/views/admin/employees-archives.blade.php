@@ -192,6 +192,15 @@
                                         <i class="fas fa-undo"></i> Restore
                                     </button>
                                 </form>
+                                @if(($emp->fingerprint_backup_available ?? false) && Auth::user()->isSuperAdmin())
+                                    <form action="{{ route('admin.employee-fingerprint-restore', $emp->id) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-info"
+                                            onclick="return confirm('Restore the saved fingerprint backup for this employee? The current fingerprint must be empty.')">
+                                            <i class="fas fa-fingerprint"></i> Restore Fingerprint
+                                        </button>
+                                    </form>
+                                @endif
                                 @if(Auth::user()->role === 'admin' && (Auth::user()->admin_type === 'super_admin' || empty(Auth::user()->admin_type)) && ($emp->role ?? 'employee') === 'employee')
                                     <form action="{{ route('admin.employee-permanent-delete', $emp->id) }}" method="POST" class="d-inline"
                                         onsubmit="return confirm('PERMANENTLY DELETE this archived employee? This cannot be undone. The employee account, fingerprint, uploaded documents, attendance, DTR, leave, and payroll records linked to this profile will also be deleted.')">

@@ -311,6 +311,7 @@ Route::middleware('auth')->group(function () {
         Route::put('/employees/{id}', [EmployeeController::class, 'update'])->name('employee-update');
         Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->name('employee-delete');
         Route::delete('/employees/{id}/permanent', [EmployeeController::class, 'permanentlyDeleteArchived'])->name('employee-permanent-delete');
+        Route::post('/employees/{id}/restore-fingerprint', [EmployeeController::class, 'restoreFingerprintBackup'])->name('employee-fingerprint-restore');
         Route::post('/employees/{id}/restore', [EmployeeController::class, 'restore'])->name('employee-restore');
         
         // Admin account edit routes (separate to avoid ID collisions)
