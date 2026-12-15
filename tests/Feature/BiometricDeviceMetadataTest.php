@@ -550,7 +550,7 @@ class BiometricDeviceMetadataTest extends TestCase
             ]);
     }
 
-    public function test_time_clock_requires_live_gps_and_rejects_backdated_attendance_retries(): void
+    public function test_time_clock_accepts_backdated_attendance_retries_within_offline_window(): void
     {
         \Illuminate\Support\Carbon::setTestNow('2026-10-12 08:00:00');
 
@@ -678,12 +678,16 @@ class BiometricDeviceMetadataTest extends TestCase
                 'timestamp' => now()->toIso8601String(),
                 'attendance_timestamp' => now()->subSeconds(90)->toIso8601String(),
                 'nonce' => 'offline-sync-stale-time-in-retry',
+                'gps_latitude' => '14.5995',
+                'gps_longitude' => '120.9842',
+                'gps_accuracy' => '5',
+                'gps_timestamp' => now()->subSeconds(90)->toIso8601String(),
             ], 'POST', '/api/biometric/time-clock');
             $staleRetryResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $staleRetryPayload)
             );
-            $this->assertSame(409, $staleRetryResponse->getStatusCode(), $staleRetryResponse->content());
-            $this->assertStringContainsString('Offline attendance is disabled', json_decode($staleRetryResponse->content(), true)['error']);
+            $this->assertSame(200, $staleRetryResponse->getStatusCode(), $staleRetryResponse->content());
+            $this->assertTrue(json_decode($staleRetryResponse->content(), true)['already_recorded']);
             $this->assertSame(
                 '2026-10-12 08:00:00',
                 AttendanceLog::where('employee_profile_id', $employee->id)
@@ -763,12 +767,15 @@ class BiometricDeviceMetadataTest extends TestCase
                     'timestamp' => now()->toIso8601String(),
                     'attendance_timestamp' => now()->setTime(10, 7)->toIso8601String(),
                     'nonce' => 'offline-sync-backdated-timeout',
+                    'gps_latitude' => '14.5995',
+                    'gps_longitude' => '120.9842',
+                    'gps_accuracy' => '5',
+                    'gps_timestamp' => now()->setTime(10, 7)->toIso8601String(),
                 ], 'POST', '/api/biometric/time-clock');
             $backdatedTimeOutResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $backdatedTimeOutPayload)
             );
-            $this->assertSame(409, $backdatedTimeOutResponse->getStatusCode(), $backdatedTimeOutResponse->content());
-            $this->assertStringContainsString('Offline attendance is disabled', json_decode($backdatedTimeOutResponse->content(), true)['error']);
+            $this->assertSame(200, $backdatedTimeOutResponse->getStatusCode(), $backdatedTimeOutResponse->content());
             $this->assertSame(
                 '2026-10-12 10:16:00',
                 AttendanceLog::where('employee_profile_id', $employee->id)
@@ -1640,7 +1647,7 @@ class BiometricDeviceMetadataTest extends TestCase
         $this->assertSame(8.0, $breakdown['total_hours']);
     }
 
-    public function test_time_clock_rejects_backdated_attendance_even_when_within_24_hours(): void
+    public function test_time_clock_accepts_backdated_attendance_within_24_hours(): void
     {
         $this->travelTo('2026-10-28 08:00:00');
         $branch = Branch::create([
@@ -1687,16 +1694,16 @@ class BiometricDeviceMetadataTest extends TestCase
             'gps_latitude' => '14.5995',
             'gps_longitude' => '120.9842',
             'gps_accuracy' => '5',
-            'gps_timestamp' => now()->toIso8601String(),
+            'gps_timestamp' => now()->subSeconds(90)->toIso8601String(),
         ], 'POST', '/api/biometric/time-clock');
 
         $response = (new BiometricController())->processTimeClock(
             Request::create('/api/biometric/time-clock', 'POST', $payload)
         );
 
-        $this->assertSame(409, $response->getStatusCode(), $response->content());
-        $this->assertStringContainsString('Offline attendance is disabled', json_decode($response->content(), true)['message']);
-        $this->assertDatabaseMissing('attendance_logs', [
+        $this->assertSame(200, $response->getStatusCode(), $response->content());
+        $this->assertTrue(json_decode($response->content(), true)['success']);
+        $this->assertDatabaseHas('attendance_logs', [
             'employee_profile_id' => $employee->id,
             'attendance_date' => now()->startOfDay()->toDateTimeString(),
         ]);

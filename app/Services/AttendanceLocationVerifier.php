@@ -20,8 +20,9 @@ class AttendanceLocationVerifier
         return $this->validateLocation(
             $request,
             $device,
-            'Live location is required to record attendance at this kiosk.',
-            'The kiosk is outside the school attendance area. Attendance was not recorded.'
+            'Location is required to record attendance at this kiosk.',
+            'The kiosk is outside the school attendance area. Attendance was not recorded.',
+            true
         );
     }
 
@@ -31,7 +32,8 @@ class AttendanceLocationVerifier
             $request,
             $device,
             'Live location is required to enroll fingerprints at this kiosk.',
-            'The kiosk is outside the configured school area. Fingerprint enrollment was not completed.'
+            'The kiosk is outside the configured school area. Fingerprint enrollment was not completed.',
+            false
         );
     }
 
@@ -39,7 +41,8 @@ class AttendanceLocationVerifier
         Request $request,
         Device $device,
         string $missingLocationMessage,
-        string $outsideAreaMessage
+        string $outsideAreaMessage,
+        bool $allowOfflineAttendance
     ): ?array
     {
         if (! $device->location_check_enabled) {
@@ -100,7 +103,7 @@ class AttendanceLocationVerifier
             ];
         }
 
-        if (abs($gpsTime->diffInSeconds(now(), false)) > self::MAX_LOCATION_TIME_DRIFT_SECONDS) {
+        if (! $allowOfflineAttendance && abs($gpsTime->diffInSeconds(now(), false)) > self::MAX_LOCATION_TIME_DRIFT_SECONDS) {
             return [
                 'error' => 'The kiosk GPS fix is stale. Capture a fresh location and scan again.',
                 'code' => 403,

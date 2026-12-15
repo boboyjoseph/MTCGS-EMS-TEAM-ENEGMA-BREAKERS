@@ -32,7 +32,7 @@ class BiometricController extends Controller
 
     private function offlineAttendanceDisabledResponse()
     {
-        $message = 'Offline attendance is disabled. Connect to the server and scan again.';
+        $message = 'Attendance timestamp is outside the allowed 24-hour offline window.';
 
         return response()->json([
             'success' => false,
@@ -376,7 +376,7 @@ class BiometricController extends Controller
         if ($locationError = $this->validateAttendanceLocation($request, $device)) {
             return $locationError;
         }
-        if (!app(BiometricDeviceAuthenticator::class)->isCurrentAttendanceTimestamp((string) $request->input('timestamp'))) {
+        if (!app(BiometricDeviceAuthenticator::class)->isAttendanceTimestampWithinOfflineWindow((string) $request->input('timestamp'))) {
             return $this->offlineAttendanceDisabledResponse();
         }
         
@@ -552,7 +552,7 @@ class BiometricController extends Controller
         if ($locationError = $this->validateAttendanceLocation($request, $device)) {
             return $locationError;
         }
-        if (!app(BiometricDeviceAuthenticator::class)->isCurrentAttendanceTimestamp((string) $request->input('timestamp'))) {
+        if (!app(BiometricDeviceAuthenticator::class)->isAttendanceTimestampWithinOfflineWindow((string) $request->input('timestamp'))) {
             return $this->offlineAttendanceDisabledResponse();
         }
         
@@ -1103,7 +1103,7 @@ class BiometricController extends Controller
         if ($locationError = $this->validateAttendanceLocation($request, $device)) {
             return $locationError;
         }
-        if (!app(BiometricDeviceAuthenticator::class)->isCurrentAttendanceTimestamp((string) $request->input('timestamp'))) {
+        if (!app(BiometricDeviceAuthenticator::class)->isAttendanceTimestampWithinOfflineWindow((string) $request->input('timestamp'))) {
             return $this->offlineAttendanceDisabledResponse();
         }
         
@@ -1707,7 +1707,7 @@ class BiometricController extends Controller
                 'message' => 'This device is not assigned to a branch and cannot record attendance.',
             ], 403);
         }
-        if (!app(BiometricDeviceAuthenticator::class)->isCurrentAttendanceTimestamp((string) $request->input('attendance_timestamp'))) {
+        if (!app(BiometricDeviceAuthenticator::class)->isAttendanceTimestampWithinOfflineWindow((string) $request->input('attendance_timestamp'))) {
             return $this->offlineAttendanceDisabledResponse();
         }
         if ($locationError = $this->validateAttendanceLocation($request, $device)) {

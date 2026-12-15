@@ -69,8 +69,8 @@ class AttendanceController extends Controller
                 'attendance_blocked' => true,
             ], $locationValidation['code']);
         }
-        if (!app(BiometricDeviceAuthenticator::class)->isCurrentAttendanceTimestamp((string) $request->input('timestamp'))) {
-            $message = 'Offline attendance is disabled. Connect to the server and scan again.';
+        if (!app(BiometricDeviceAuthenticator::class)->isAttendanceTimestampWithinOfflineWindow((string) $request->input('timestamp'))) {
+            $message = 'Attendance timestamp is outside the allowed offline window.';
 
             return response()->json([
                 'success' => false,

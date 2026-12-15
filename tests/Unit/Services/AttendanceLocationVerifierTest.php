@@ -66,7 +66,7 @@ class AttendanceLocationVerifierTest extends TestCase
         $this->assertSame(403, $verifier->validate($request, $device)['code']);
     }
 
-    public function test_enabled_location_check_rejects_a_stale_gps_fix_even_when_attendance_time_matches(): void
+    public function test_enabled_location_check_accepts_an_old_gps_fix_for_backdated_attendance(): void
     {
         $stale = now()->subMinutes(5)->toIso8601String();
         $device = new Device([
@@ -83,10 +83,7 @@ class AttendanceLocationVerifierTest extends TestCase
             'attendance_timestamp' => $stale,
         ]);
 
-        $result = app(AttendanceLocationVerifier::class)->validate($request, $device);
-
-        $this->assertSame(403, $result['code']);
-        $this->assertStringContainsString('GPS fix is stale', $result['error']);
+        $this->assertNull(app(AttendanceLocationVerifier::class)->validate($request, $device));
     }
 
     public function test_enabled_location_check_rejects_outside_radius_or_unconfigured_device(): void
