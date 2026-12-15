@@ -300,6 +300,17 @@
         </div>
     </div>
 </div>
+
+<dialog id="deleteDeviceDialog" style="width: min(440px, calc(100vw - 32px)); border: 0; border-radius: 8px; padding: 0; box-shadow: 0 18px 50px rgba(31, 41, 55, .24);">
+    <div style="padding: 24px;">
+        <h2 class="h5 fw-bold mb-2">Remove registered device?</h2>
+        <p id="deleteDeviceMessage" class="text-muted mb-0"></p>
+    </div>
+    <div class="d-flex justify-content-end gap-2 px-3 py-3 border-top">
+        <button type="button" class="btn btn-outline-secondary" id="cancelDeleteDevice">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteDevice">Remove Device</button>
+    </div>
+</dialog>
 @endsection
 
 @push('scripts')
@@ -365,23 +376,48 @@ document.querySelectorAll('.device-status').forEach((select) => select.addEventL
     } finally { control.disabled = false; }
 }));
 
-document.querySelectorAll('[data-delete-device]').forEach((form) => form.addEventListener('submit', async (event) => {
+const deleteDeviceDialog = document.getElementById('deleteDeviceDialog');
+const deleteDeviceMessage = document.getElementById('deleteDeviceMessage');
+const cancelDeleteDevice = document.getElementById('cancelDeleteDevice');
+const confirmDeleteDevice = document.getElementById('confirmDeleteDevice');
+let pendingDeleteDeviceForm = null;
+
+cancelDeleteDevice.addEventListener('click', () => {
+    pendingDeleteDeviceForm = null;
+    deleteDeviceDialog.close();
+});
+
+document.querySelectorAll('[data-delete-device]').forEach((form) => form.addEventListener('submit', (event) => {
     event.preventDefault();
+    pendingDeleteDeviceForm = form;
+
     const branchName = form.dataset.branchName;
     const preservationNotice = branchName
         ? `Saved fingerprint templates for ${branchName} will be preserved. Only this device and its credential will be removed.`
         : 'Fingerprint templates will not be changed. Only this device and its credential will be removed.';
-    if (!confirm(`Remove ${form.dataset.deviceName}?\n\n${preservationNotice}`)) return;
 
+    deleteDeviceMessage.textContent = `Remove ${form.dataset.deviceName}? ${preservationNotice}`;
+    deleteDeviceDialog.showModal();
+}));
+
+confirmDeleteDevice.addEventListener('click', async () => {
+    const form = pendingDeleteDeviceForm;
+    if (!form) return;
+
+    confirmDeleteDevice.disabled = true;
     try {
         const response = await fetch(form.action, { method: 'DELETE', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken } });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.message || 'Unable to remove device.');
+        deleteDeviceDialog.close();
         form.closest('tr').remove();
+        pendingDeleteDeviceForm = null;
         window.showAppToast(payload.message || 'Device removed successfully.', 'success');
     } catch (error) {
         window.showAppToast(error.message, 'error');
+    } finally {
+        confirmDeleteDevice.disabled = false;
     }
-}));
+});
 </script>
 @endpush
