@@ -398,6 +398,24 @@ class EmployeeController extends Controller
             );
         }
 
+        $fingerprintBackups = collect();
+        $fingerprintRestoreTargets = collect();
+
+        if (Schema::hasTable('fingerprint_backups') && $user->isSuperAdmin()) {
+            $fingerprintBackups = FingerprintBackup::query()
+                ->where('profile_type', EmployeeProfile::class)
+                ->whereNotNull('fingerprint_template')
+                ->where('fingerprint_template', '!=', '')
+                ->orderByDesc('id')
+                ->get()
+                ->unique(fn (FingerprintBackup $backup) => $backup->employee_number.'|'.($backup->branch_id ?? '0'));
+
+            $fingerprintRestoreTargets = EmployeeProfile::query()
+                ->whereIn('employee_number', $fingerprintBackups->pluck('employee_number')->filter()->unique())
+                ->get()
+                ->keyBy('employee_number');
+        }
+
         $branches = Branch::all();
         $selectedBranch = request()->branch_id ?? $branchFilter;
         
@@ -429,7 +447,7 @@ class EmployeeController extends Controller
         }
         $totalAdmins = $totalAdmins->count();
         
-        return view('admin.employees-archives', compact('employees', 'branches', 'selectedBranch', 'totalEmployees', 'totalFinance', 'totalAdmins'));
+        return view('admin.employees-archives', compact('employees', 'branches', 'selectedBranch', 'totalEmployees', 'totalFinance', 'totalAdmins', 'fingerprintBackups', 'fingerprintRestoreTargets'));
     }
     
     public function create()
@@ -1159,6 +1177,60 @@ class EmployeeController extends Controller
                 'is_fingerprint_registered' => true,
                 'action' => 'restored',
                 'reason' => 'Fingerprint backup restored to employee profile',
+                'backed_up_by' => $actor->id,
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+        });
+
+        return back()->with('success', 'Fingerprint backup restored successfully.');
+    }
+
+    public function restoreFingerprintBackupByBackup($backupId)
+    {
+        $actor = Auth::user();
+        abort_unless($actor && $actor->isSuperAdmin(), 403, 'Only Super Admins can restore fingerprint backups.');
+
+        $backup = FingerprintBackup::findOrFail($backupId);
+        abort_unless(
+            $backup->profile_type === EmployeeProfile::class,
+            422,
+            'This fingerprint backup belongs to an unsupported profile type.'
+        );
+
+        $employeeQuery = EmployeeProfile::query()->where('employee_number', $backup->employee_number);
+        if (! is_null($backup->branch_id)) {
+            $employeeQuery->where('branch_id', $backup->branch_id);
+        }
+        $employee = $employeeQuery->first();
+
+        abort_unless($employee, 404, 'No matching employee profile exists. Re-create or restore the employee account first.');
+
+        $currentTemplate = trim((string) ($employee->fingerprint_template ?? ''));
+        abort_if(
+            $currentTemplate !== '' && strtolower($currentTemplate) !== 'null',
+            409,
+            'This employee already has a fingerprint. Restore is blocked to prevent overwriting it.'
+        );
+
+        DB::transaction(function () use ($employee, $backup, $actor): void {
+            $employee->update([
+                'fingerprint_template' => $backup->fingerprint_template,
+                'is_fingerprint_registered' => true,
+            ]);
+
+            FingerprintBackup::create([
+                'profile_type' => EmployeeProfile::class,
+                'profile_id' => $employee->id,
+                'user_id' => $employee->user_id,
+                'branch_id' => $employee->branch_id,
+                'employee_number' => $employee->employee_number,
+                'first_name' => $employee->first_name,
+                'last_name' => $employee->last_name,
+                'fingerprint_template' => $backup->fingerprint_template,
+                'is_fingerprint_registered' => true,
+                'action' => 'restored',
+                'reason' => 'Fingerprint backup restored to matching employee profile',
                 'backed_up_by' => $actor->id,
                 'ip_address' => request()->ip(),
                 'user_agent' => request()->userAgent(),

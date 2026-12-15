@@ -885,6 +885,13 @@ class EmployeeApprovalFlowTest extends TestCase
         ]);
 
         $this->actingAs($admin)
+            ->get(route('admin.employees-archives'))
+            ->assertOk()
+            ->assertSee('Fingerprint Backups')
+            ->assertSee('EMP-FINGERPRINT-RESTORE')
+            ->assertSee('Restore');
+
+        $this->actingAs($admin)
             ->post(route('admin.employee-fingerprint-restore', $employee->id))
             ->assertRedirect()
             ->assertSessionHas('success');

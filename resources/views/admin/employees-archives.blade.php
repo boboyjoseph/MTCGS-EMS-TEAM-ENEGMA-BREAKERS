@@ -145,6 +145,58 @@
         }
     </style>
 
+    @if(Auth::user()->isSuperAdmin())
+        <div class="card mb-4">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-fingerprint me-2"></i>Fingerprint Backups</h5>
+                <span class="badge bg-secondary">{{ $fingerprintBackups->count() }} saved</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Employee #</th>
+                            <th>Name</th>
+                            <th>Branch</th>
+                            <th>Backup Action</th>
+                            <th>Saved</th>
+                            <th>Restore</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($fingerprintBackups as $backup)
+                            @php
+                                $target = $fingerprintRestoreTargets->get($backup->employee_number);
+                            @endphp
+                            <tr>
+                                <td><code>{{ $backup->employee_number ?: 'N/A' }}</code></td>
+                                <td>{{ trim($backup->first_name.' '.$backup->last_name) ?: 'N/A' }}</td>
+                                <td>{{ $backup->branch_id ? optional(\App\Models\Branch::find($backup->branch_id))->branch_name : 'N/A' }}</td>
+                                <td><span class="badge bg-info text-dark">{{ str_replace('_', ' ', ucfirst($backup->action)) }}</span></td>
+                                <td>{{ $backup->created_at?->format('M d, Y h:i A') }}</td>
+                                <td>
+                                    @if($target)
+                                        <form action="{{ route('admin.fingerprint-backup-restore', $backup) }}" method="POST" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-info"
+                                                onclick="return confirm('Restore this fingerprint backup to {{ addslashes(trim($target->first_name.' '.$target->last_name)) }}?')">
+                                                Restore
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="text-muted small">No matching employee profile</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-center py-4 text-muted">No fingerprint backups found.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-header bg-light">
             <div class="d-flex justify-content-between align-items-center">
