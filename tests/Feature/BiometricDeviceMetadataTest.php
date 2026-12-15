@@ -68,6 +68,9 @@ class BiometricDeviceMetadataTest extends TestCase
             $values[] = $payload['fingerprint_scope'];
         }
         $values[] = $payload['reader_id'] ?? null;
+        if (($payload['offline_attendance'] ?? false) === true) {
+            $values[] = 'true';
+        }
         $gpsFields = ['gps_latitude', 'gps_longitude', 'gps_accuracy', 'gps_timestamp'];
         if (collect($gpsFields)->contains(fn ($field) => array_key_exists($field, $payload))) {
             foreach ($gpsFields as $field) {
@@ -1691,10 +1694,7 @@ class BiometricDeviceMetadataTest extends TestCase
             'timestamp' => now()->toIso8601String(),
             'attendance_timestamp' => now()->subSeconds(90)->toIso8601String(),
             'nonce' => 'stale-offline-attendance',
-            'gps_latitude' => '14.5995',
-            'gps_longitude' => '120.9842',
-            'gps_accuracy' => '5',
-            'gps_timestamp' => now()->subSeconds(90)->toIso8601String(),
+            'offline_attendance' => true,
         ], 'POST', '/api/biometric/time-clock');
 
         $response = (new BiometricController())->processTimeClock(

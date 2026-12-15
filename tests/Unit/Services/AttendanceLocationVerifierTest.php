@@ -86,6 +86,22 @@ class AttendanceLocationVerifierTest extends TestCase
         $this->assertNull(app(AttendanceLocationVerifier::class)->validate($request, $device));
     }
 
+    public function test_marked_offline_attendance_without_gps_is_allowed(): void
+    {
+        $device = new Device([
+            'location_check_enabled' => true,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 100,
+        ]);
+        $request = Request::create('/api/biometric/time-clock', 'POST', [
+            'offline_attendance' => true,
+            'attendance_timestamp' => now()->subMinutes(5)->toIso8601String(),
+        ]);
+
+        $this->assertNull(app(AttendanceLocationVerifier::class)->validate($request, $device));
+    }
+
     public function test_enabled_location_check_rejects_outside_radius_or_unconfigured_device(): void
     {
         $device = new Device([
@@ -130,7 +146,7 @@ class AttendanceLocationVerifierTest extends TestCase
         $signedPayload = $authenticator->signingPayload($request, true);
 
         $this->assertSame(
-            '94b5a8d7457501b425da08f84612a9e8e815fefb421e093daf74b739e0e0d85c',
+            '0d11dc58961d28e32e8253e7759b7d852807cf1b22d04c38c869b400c1874ff4',
             hash_hmac('sha256', $signedPayload, 'test-secret')
         );
 

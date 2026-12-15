@@ -28,6 +28,7 @@ class BiometricDeviceAuthenticator
         'attendance_timestamp',
         'fingerprint_scope',
         'reader_id',
+        'offline_attendance',
     ];
 
     public function authenticate(Request $request, bool $requireActive = true): array
@@ -111,6 +112,7 @@ class BiometricDeviceAuthenticator
         }
 
         $signature = strtolower(trim((string) $request->input('signature')));
+        $hasOfflineMarker = $request->boolean('offline_attendance');
         $hasGpsData = collect(['gps_latitude', 'gps_longitude', 'gps_accuracy', 'gps_timestamp'])
             ->contains(fn (string $field) => $request->input($field) !== null);
         $expectedSignature = hash_hmac(
@@ -149,6 +151,10 @@ class BiometricDeviceAuthenticator
         foreach (self::SIGNED_FIELDS as $field) {
             $value = $request->input($field);
             if (in_array($field, ['finger_name', 'fingerprint_scope'], true) && !filled($value)) {
+                continue;
+            }
+            if ($field === 'offline_attendance') {
+                $values[] = $request->boolean($field) ? 'true' : '';
                 continue;
             }
             $values[] = is_scalar($value) ? (string) $value : '';

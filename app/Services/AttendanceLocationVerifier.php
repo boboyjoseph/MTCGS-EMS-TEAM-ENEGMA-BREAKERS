@@ -65,6 +65,11 @@ class AttendanceLocationVerifier
         $gpsTimestamp = $request->input('gps_timestamp');
         $attendanceTimestamp = $request->input('attendance_timestamp', $request->input('timestamp'));
 
+        if ($allowOfflineAttendance && $request->boolean('offline_attendance')
+            && (! is_numeric($latitude) || ! is_numeric($longitude) || ! is_numeric($accuracy) || ! is_string($gpsTimestamp))) {
+            return null;
+        }
+
         if (! is_numeric($latitude) || ! is_numeric($longitude) || ! is_numeric($accuracy)
             || ! is_string($gpsTimestamp) || ! is_string($attendanceTimestamp)) {
             return [
