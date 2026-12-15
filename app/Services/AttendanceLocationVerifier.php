@@ -100,6 +100,13 @@ class AttendanceLocationVerifier
             ];
         }
 
+        if (abs($gpsTime->diffInSeconds(now(), false)) > self::MAX_LOCATION_TIME_DRIFT_SECONDS) {
+            return [
+                'error' => 'The kiosk GPS fix is stale. Capture a fresh location and scan again.',
+                'code' => 403,
+            ];
+        }
+
         $distance = $this->distanceInMeters(
             (float) $device->latitude,
             (float) $device->longitude,

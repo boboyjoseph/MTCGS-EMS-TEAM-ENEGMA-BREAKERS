@@ -550,7 +550,7 @@ class BiometricDeviceMetadataTest extends TestCase
             ]);
     }
 
-    public function test_offline_sync_recognizes_saved_template_when_registration_flag_is_stale(): void
+    public function test_time_clock_requires_live_gps_and_rejects_backdated_attendance_retries(): void
     {
         \Illuminate\Support\Carbon::setTestNow('2026-10-12 08:00:00');
 
@@ -591,6 +591,10 @@ class BiometricDeviceMetadataTest extends TestCase
             'device_name' => 'Offline Sync Scanner',
             'device_type' => 'computer',
             'branch_id' => $branch->id,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 100,
+            'location_check_enabled' => true,
             'status' => 'active',
         ]);
         $payload = $this->signedDevicePayload([
@@ -605,6 +609,10 @@ class BiometricDeviceMetadataTest extends TestCase
             'timestamp' => now()->toIso8601String(),
             'attendance_timestamp' => now()->toIso8601String(),
             'nonce' => 'offline-sync-stale-registered-flag',
+            'gps_latitude' => '14.5995',
+            'gps_longitude' => '120.9842',
+            'gps_accuracy' => '5',
+            'gps_timestamp' => now()->toIso8601String(),
         ], 'POST', '/api/biometric/time-clock');
 
         try {
@@ -637,6 +645,10 @@ class BiometricDeviceMetadataTest extends TestCase
                 'timestamp' => now()->toIso8601String(),
                 'attendance_timestamp' => now()->toIso8601String(),
                 'nonce' => 'offline-sync-time-in-retry',
+                'gps_latitude' => '14.5995',
+                'gps_longitude' => '120.9842',
+                'gps_accuracy' => '5',
+                'gps_timestamp' => now()->toIso8601String(),
             ], 'POST', '/api/biometric/time-clock');
             $retryResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $retryPayload)
@@ -664,14 +676,14 @@ class BiometricDeviceMetadataTest extends TestCase
                 'device_id' => $device->laptop_mac_address,
                 'mac_address' => 'AA:BB:CC:DD:EE:61',
                 'timestamp' => now()->toIso8601String(),
-                'attendance_timestamp' => now()->addMinutes(4)->toIso8601String(),
+                'attendance_timestamp' => now()->subSeconds(90)->toIso8601String(),
                 'nonce' => 'offline-sync-stale-time-in-retry',
             ], 'POST', '/api/biometric/time-clock');
             $staleRetryResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $staleRetryPayload)
             );
             $this->assertSame(409, $staleRetryResponse->getStatusCode(), $staleRetryResponse->content());
-            $this->assertStringContainsString('within 24 hours', json_decode($staleRetryResponse->content(), true)['error']);
+            $this->assertStringContainsString('Offline attendance is disabled', json_decode($staleRetryResponse->content(), true)['error']);
             $this->assertSame(
                 '2026-10-12 08:00:00',
                 AttendanceLog::where('employee_profile_id', $employee->id)
@@ -694,6 +706,10 @@ class BiometricDeviceMetadataTest extends TestCase
                 'timestamp' => now()->toIso8601String(),
                 'attendance_timestamp' => now()->toIso8601String(),
                 'nonce' => 'online-time-in-updates-saved-time',
+                'gps_latitude' => '14.5995',
+                'gps_longitude' => '120.9842',
+                'gps_accuracy' => '5',
+                'gps_timestamp' => now()->toIso8601String(),
             ], 'POST', '/api/biometric/time-clock');
             $onlineUpdateResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $onlineUpdatePayload)
@@ -725,13 +741,17 @@ class BiometricDeviceMetadataTest extends TestCase
                     'timestamp' => now()->toIso8601String(),
                     'attendance_timestamp' => now()->toIso8601String(),
                     'nonce' => 'offline-sync-server-timeout',
+                    'gps_latitude' => '14.5995',
+                    'gps_longitude' => '120.9842',
+                    'gps_accuracy' => '5',
+                    'gps_timestamp' => now()->toIso8601String(),
                 ], 'POST', '/api/biometric/time-clock');
             $serverTimeOutResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $serverTimeOutPayload)
             );
             $this->assertSame(200, $serverTimeOutResponse->getStatusCode(), $serverTimeOutResponse->content());
 
-            $offlineTimeOutPayload = $this->signedDevicePayload([
+            $backdatedTimeOutPayload = $this->signedDevicePayload([
                     'employee_number' => $employee->employee_number,
                     'fingerprint_data' => $fingerprint,
                     'action' => 'TIME-OUT',
@@ -742,13 +762,13 @@ class BiometricDeviceMetadataTest extends TestCase
                     'mac_address' => 'AA:BB:CC:DD:EE:61',
                     'timestamp' => now()->toIso8601String(),
                     'attendance_timestamp' => now()->setTime(10, 7)->toIso8601String(),
-                    'nonce' => 'offline-sync-earlier-timeout',
+                    'nonce' => 'offline-sync-backdated-timeout',
                 ], 'POST', '/api/biometric/time-clock');
-            $offlineTimeOutResponse = (new BiometricController())->processTimeClock(
-                Request::create('/api/biometric/time-clock', 'POST', $offlineTimeOutPayload)
+            $backdatedTimeOutResponse = (new BiometricController())->processTimeClock(
+                Request::create('/api/biometric/time-clock', 'POST', $backdatedTimeOutPayload)
             );
-            $this->assertSame(200, $offlineTimeOutResponse->getStatusCode(), $offlineTimeOutResponse->content());
-            $this->assertTrue(json_decode($offlineTimeOutResponse->content(), true)['already_recorded']);
+            $this->assertSame(409, $backdatedTimeOutResponse->getStatusCode(), $backdatedTimeOutResponse->content());
+            $this->assertStringContainsString('Offline attendance is disabled', json_decode($backdatedTimeOutResponse->content(), true)['error']);
             $this->assertSame(
                 '2026-10-12 10:16:00',
                 AttendanceLog::where('employee_profile_id', $employee->id)
@@ -771,6 +791,10 @@ class BiometricDeviceMetadataTest extends TestCase
                 'timestamp' => now()->toIso8601String(),
                 'attendance_timestamp' => now()->toIso8601String(),
                 'nonce' => 'online-time-out-updates-saved-time',
+                'gps_latitude' => '14.5995',
+                'gps_longitude' => '120.9842',
+                'gps_accuracy' => '5',
+                'gps_timestamp' => now()->toIso8601String(),
             ], 'POST', '/api/biometric/time-clock');
             $onlineTimeOutResponse = (new BiometricController())->processTimeClock(
                 Request::create('/api/biometric/time-clock', 'POST', $onlineTimeOutPayload)
@@ -1616,7 +1640,7 @@ class BiometricDeviceMetadataTest extends TestCase
         $this->assertSame(8.0, $breakdown['total_hours']);
     }
 
-    public function test_time_clock_accepts_offline_attendance_within_24_hours_and_rejects_expired_scans(): void
+    public function test_time_clock_rejects_backdated_attendance_even_when_within_24_hours(): void
     {
         $this->travelTo('2026-10-28 08:00:00');
         $branch = Branch::create([
@@ -1643,6 +1667,10 @@ class BiometricDeviceMetadataTest extends TestCase
             'device_name' => 'Offline Denied Scanner',
             'device_type' => 'computer',
             'branch_id' => $branch->id,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 100,
+            'location_check_enabled' => true,
             'status' => 'active',
         ]);
         $payload = $this->signedDevicePayload([
@@ -1654,40 +1682,24 @@ class BiometricDeviceMetadataTest extends TestCase
             'device_id' => (string) $device->id,
             'mac_address' => $device->mac_address,
             'timestamp' => now()->toIso8601String(),
-            'attendance_timestamp' => now()->subMinutes(2)->toIso8601String(),
+            'attendance_timestamp' => now()->subSeconds(90)->toIso8601String(),
             'nonce' => 'stale-offline-attendance',
+            'gps_latitude' => '14.5995',
+            'gps_longitude' => '120.9842',
+            'gps_accuracy' => '5',
+            'gps_timestamp' => now()->toIso8601String(),
         ], 'POST', '/api/biometric/time-clock');
 
         $response = (new BiometricController())->processTimeClock(
             Request::create('/api/biometric/time-clock', 'POST', $payload)
         );
 
-        $this->assertSame(200, $response->getStatusCode(), $response->content());
-        $this->assertTrue(json_decode($response->content(), true)['success']);
-        $this->assertDatabaseHas('attendance_logs', [
+        $this->assertSame(409, $response->getStatusCode(), $response->content());
+        $this->assertStringContainsString('Offline attendance is disabled', json_decode($response->content(), true)['message']);
+        $this->assertDatabaseMissing('attendance_logs', [
             'employee_profile_id' => $employee->id,
             'attendance_date' => now()->startOfDay()->toDateTimeString(),
         ]);
-
-        $expiredPayload = $this->signedDevicePayload([
-            'employee_number' => $employee->employee_number,
-            'fingerprint_data' => $employee->fingerprint_template,
-            'action' => 'TIME-IN',
-            'device_serial' => $device->serial_number,
-            'wifi_mac' => $device->mac_address,
-            'device_id' => (string) $device->id,
-            'mac_address' => $device->mac_address,
-            'timestamp' => now()->toIso8601String(),
-            'attendance_timestamp' => now()->subHours(24)->subSecond()->toIso8601String(),
-            'nonce' => 'expired-offline-attendance',
-        ], 'POST', '/api/biometric/time-clock');
-
-        $expiredResponse = (new BiometricController())->processTimeClock(
-            Request::create('/api/biometric/time-clock', 'POST', $expiredPayload)
-        );
-
-        $this->assertSame(409, $expiredResponse->getStatusCode(), $expiredResponse->content());
-        $this->assertStringContainsString('within 24 hours', json_decode($expiredResponse->content(), true)['error']);
         \Illuminate\Support\Carbon::setTestNow();
     }
 

@@ -10,12 +10,15 @@ use Tests\TestCase;
 
 class AttendanceLocationVerifierTest extends TestCase
 {
-    public function test_location_check_disabled_keeps_existing_device_behavior(): void
+    public function test_location_check_disabled_fails_closed(): void
     {
         $device = new Device(['location_check_enabled' => false]);
         $request = Request::create('/api/biometric/time-clock', 'POST');
 
-        $this->assertNull(app(AttendanceLocationVerifier::class)->validate($request, $device));
+        $result = app(AttendanceLocationVerifier::class)->validate($request, $device);
+
+        $this->assertSame(503, $result['code']);
+        $this->assertStringContainsString('GPS verification is required', $result['error']);
     }
 
     public function test_enabled_location_check_accepts_a_fresh_fix_within_radius_and_accuracy(): void
@@ -61,6 +64,29 @@ class AttendanceLocationVerifierTest extends TestCase
         ]);
 
         $this->assertSame(403, $verifier->validate($request, $device)['code']);
+    }
+
+    public function test_enabled_location_check_rejects_a_stale_gps_fix_even_when_attendance_time_matches(): void
+    {
+        $stale = now()->subMinutes(5)->toIso8601String();
+        $device = new Device([
+            'location_check_enabled' => true,
+            'latitude' => 14.5995,
+            'longitude' => 120.9842,
+            'radius_meters' => 100,
+        ]);
+        $request = Request::create('/api/biometric/time-clock', 'POST', [
+            'gps_latitude' => 14.5995,
+            'gps_longitude' => 120.9842,
+            'gps_accuracy' => 5,
+            'gps_timestamp' => $stale,
+            'attendance_timestamp' => $stale,
+        ]);
+
+        $result = app(AttendanceLocationVerifier::class)->validate($request, $device);
+
+        $this->assertSame(403, $result['code']);
+        $this->assertStringContainsString('GPS fix is stale', $result['error']);
     }
 
     public function test_enabled_location_check_rejects_outside_radius_or_unconfigured_device(): void
