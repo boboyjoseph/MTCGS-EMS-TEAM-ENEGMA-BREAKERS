@@ -28,7 +28,6 @@ class BiometricDeviceAuthenticator
         'attendance_timestamp',
         'fingerprint_scope',
         'reader_id',
-        'offline_attendance',
     ];
 
     public function authenticate(Request $request, bool $requireActive = true): array
@@ -158,6 +157,10 @@ class BiometricDeviceAuthenticator
                 continue;
             }
             $values[] = is_scalar($value) ? (string) $value : '';
+        }
+
+        if ($request->boolean('offline_attendance')) {
+            $values[] = 'true';
         }
 
         if ($includeGpsFields) {
