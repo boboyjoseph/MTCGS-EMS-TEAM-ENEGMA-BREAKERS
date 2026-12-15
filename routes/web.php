@@ -310,6 +310,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/employees/{id}/edit', [EmployeeController::class, 'edit'])->name('employee-edit');
         Route::put('/employees/{id}', [EmployeeController::class, 'update'])->name('employee-update');
         Route::delete('/employees/{id}', [EmployeeController::class, 'destroy'])->name('employee-delete');
+        Route::delete('/employees/{id}/permanent', [EmployeeController::class, 'permanentlyDeleteArchived'])->name('employee-permanent-delete');
         Route::post('/employees/{id}/restore', [EmployeeController::class, 'restore'])->name('employee-restore');
         
         // Admin account edit routes (separate to avoid ID collisions)

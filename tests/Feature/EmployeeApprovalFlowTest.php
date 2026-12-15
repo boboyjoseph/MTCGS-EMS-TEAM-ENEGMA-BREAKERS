@@ -743,4 +743,150 @@ class EmployeeApprovalFlowTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $user->id, 'is_active' => false]);
         $this->assertDatabaseHas('employee_profiles', ['id' => $employee->id]);
     }
+
+    public function test_super_admin_can_permanently_delete_archived_employee_and_linked_files(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $branch = Branch::create([
+            'branch_code' => 'BR-ARCHIVE-DELETE',
+            'branch_name' => 'Archive Delete Branch',
+            'address' => 'Archive Delete Address',
+        ]);
+        $admin = User::create([
+            'name' => 'Archive Delete Admin',
+            'email' => 'archive-delete-admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $employeeUser = User::create([
+            'name' => 'Archived Test Employee',
+            'email' => 'archived-test-employee@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+            'is_active' => false,
+            'is_verified' => true,
+            'id_verification_status' => 'rejected',
+            'id_document_path' => 'employee-ids/archived-test.jpg',
+        ]);
+        $employee = \App\Models\EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-ARCHIVE-DELETE',
+            'first_name' => 'Archived',
+            'last_name' => 'Test Employee',
+            'position' => 'Cashier',
+            'date_hired' => now()->toDateString(),
+            'profile_photo' => 'profile-photos/archived-test.jpg',
+            'signature_path' => 'signatures/archived-test.png',
+        ]);
+        $employeeUser->update([
+            'profile_id' => $employee->id,
+            'profile_type' => \App\Models\EmployeeProfile::class,
+        ]);
+
+        foreach (['employee-ids/archived-test.jpg', 'profile-photos/archived-test.jpg', 'signatures/archived-test.png', 'employee-documents/contract.pdf'] as $path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->put($path, 'test file');
+        }
+        \Illuminate\Support\Facades\DB::table('employee_documents')->insert([
+            'employee_profile_id' => $employee->id,
+            'uploaded_by' => $admin->id,
+            'category' => 'contract',
+            'title' => 'Archived contract',
+            'file_path' => 'employee-documents/contract.pdf',
+            'original_name' => 'contract.pdf',
+            'mime_type' => 'application/pdf',
+            'file_size' => 10,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.employees-archives'))
+            ->assertOk()
+            ->assertSee('Delete Permanently')
+            ->assertSee('This cannot be undone.');
+
+        $this->actingAs($admin)
+            ->from(route('admin.employees-archives'))
+            ->delete(route('admin.employee-permanent-delete', $employee->id))
+            ->assertRedirect(route('admin.employees-archives'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('employee_profiles', ['id' => $employee->id]);
+        $this->assertDatabaseMissing('users', ['id' => $employeeUser->id]);
+        $this->assertDatabaseMissing('employee_documents', ['employee_profile_id' => $employee->id]);
+        foreach (['employee-ids/archived-test.jpg', 'profile-photos/archived-test.jpg', 'signatures/archived-test.png', 'employee-documents/contract.pdf'] as $path) {
+            \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($path);
+        }
+    }
+
+    public function test_permanent_delete_rejects_an_active_employee(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-ACTIVE-DELETE',
+            'branch_name' => 'Active Delete Branch',
+            'address' => 'Active Delete Address',
+        ]);
+        $admin = User::create([
+            'name' => 'Active Delete Admin',
+            'email' => 'active-delete-admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $employeeUser = User::create([
+            'name' => 'Active Test Employee',
+            'email' => 'active-test-employee@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'employee',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $employee = \App\Models\EmployeeProfile::create([
+            'user_id' => $employeeUser->id,
+            'branch_id' => $branch->id,
+            'employee_number' => 'EMP-ACTIVE-DELETE',
+            'first_name' => 'Active',
+            'last_name' => 'Test Employee',
+            'position' => 'Teacher',
+            'date_hired' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.employee-permanent-delete', $employee->id))
+            ->assertStatus(409);
+
+        $this->assertDatabaseHas('employee_profiles', ['id' => $employee->id]);
+        $this->assertDatabaseHas('users', ['id' => $employeeUser->id, 'is_active' => true]);
+
+        $hrAdmin = User::create([
+            'name' => 'HR Admin',
+            'email' => 'permanent-delete-hr@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'hr',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+
+        $this->actingAs($hrAdmin)
+            ->delete(route('admin.employee-permanent-delete', $employee->id))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('employee_profiles', ['id' => $employee->id]);
+    }
 }

@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use App\Mail\AccountCredentials;
 use App\Mail\EmployeeStatusChangePendingApproval;
 use App\Support\EmployeeApprovalNotifier;
@@ -1089,6 +1091,53 @@ class EmployeeController extends Controller
         }
 
         return back()->with('success', 'Employee account restored successfully.');
+    }
+
+    public function permanentlyDeleteArchived($id)
+    {
+        $actor = Auth::user();
+        abort_unless(
+            $actor && $actor->role === 'admin' && ($actor->admin_type === 'super_admin' || empty($actor->admin_type)),
+            403,
+            'Only Super Admins can permanently delete archived employee accounts.'
+        );
+
+        $employee = EmployeeProfile::with('user')->findOrFail($id);
+        $employeeUser = $employee->user;
+
+        abort_unless(
+            $employeeUser && $employeeUser->role === 'employee' && ! $employeeUser->is_active,
+            409,
+            'Only archived employee accounts can be permanently deleted.'
+        );
+
+        $employeeName = trim($employee->first_name.' '.$employee->last_name);
+        $filesToDelete = collect([
+            $employee->profile_photo,
+            $employee->signature_path,
+            $employeeUser->id_document_path,
+        ])->filter(fn ($path) => is_string($path) && trim($path) !== '');
+
+        if (Schema::hasTable('employee_documents')) {
+            $filesToDelete = $filesToDelete->merge(
+                DB::table('employee_documents')
+                    ->where('employee_profile_id', $employee->id)
+                    ->pluck('file_path')
+            );
+        }
+
+        DB::transaction(function () use ($employee, $employeeUser) {
+            $employee->delete();
+            $employeeUser->notifications()->delete();
+            $employeeUser->delete();
+        });
+
+        Storage::disk('public')->delete($filesToDelete->unique()->values()->all());
+
+        return back()->with(
+            'success',
+            "{$employeeName}'s account and linked employee records were permanently deleted."
+        );
     }
     
     private function generateRandomPassword($length = 12)

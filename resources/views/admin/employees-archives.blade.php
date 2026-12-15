@@ -185,12 +185,24 @@
                             <span class="badge bg-danger">Inactive</span>
                         </td>
                         <td>
-                            <form action="{{ route('admin.employee-restore', $emp->id) }}" method="POST" class="d-inline">
-                                @csrf
-                                <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Restore this employee?')">
-                                    <i class="fas fa-undo"></i> Restore
-                                </button>
-                            </form>
+                            <div class="d-flex flex-wrap gap-1">
+                                <form action="{{ route('admin.employee-restore', $emp->id) }}" method="POST" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('Restore this employee?')">
+                                        <i class="fas fa-undo"></i> Restore
+                                    </button>
+                                </form>
+                                @if(Auth::user()->role === 'admin' && (Auth::user()->admin_type === 'super_admin' || empty(Auth::user()->admin_type)) && ($emp->role ?? 'employee') === 'employee')
+                                    <form action="{{ route('admin.employee-permanent-delete', $emp->id) }}" method="POST" class="d-inline"
+                                        onsubmit="return confirm('PERMANENTLY DELETE this archived employee? This cannot be undone. The employee account, fingerprint, uploaded documents, attendance, DTR, leave, and payroll records linked to this profile will also be deleted.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash-alt"></i> Delete Permanently
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                     @empty
