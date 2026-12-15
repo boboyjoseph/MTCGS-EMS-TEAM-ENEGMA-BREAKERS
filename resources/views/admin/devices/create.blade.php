@@ -129,8 +129,15 @@
         <i class="fas fa-circle-info mt-1"></i>
         <span>
             Only a Super Admin can register a device.
-            <span id="device-discovery-status" role="status" aria-live="polite">Checking this kiosk for its installed MTCGS desktop app...</span>
+            The browser cannot read the computer MAC address or scanner serial, so enter those manually if the desktop app is unavailable.
+            <span id="device-discovery-status" role="status" aria-live="polite">Checking for the local MTCGS desktop app...</span>
         </span>
+        <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.0.exe') }}" class="btn btn-outline-primary btn-sm" download>
+            <i class="fas fa-download me-1" aria-hidden="true"></i>Install discovery helper
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="retry-device-discovery">
+            <i class="fas fa-rotate-right me-1" aria-hidden="true"></i>Retry reader detection
+        </button>
     </div>
 
     <div class="card">
@@ -185,14 +192,17 @@
                             <div class="col-md-6">
                                 <label for="mac_address" class="form-label">Kiosk Computer MAC Address</label>
                                 <input type="text" name="mac_address" id="mac_address" class="form-control" value="{{ old('mac_address') }}" placeholder="00:1A:2B:3C:4D:5E" required>
+                                <small class="text-muted">Enter the MAC address from Windows network settings; browsers cannot detect it.</small>
                             </div>
                             <div class="col-md-6">
                                 <label for="laptop_mac_address" class="form-label">Kiosk Device ID</label>
-                                <input type="text" name="laptop_mac_address" id="laptop_mac_address" class="form-control" value="{{ old('laptop_mac_address') }}" placeholder="DeviceIdentifier from app config" required>
+                                <input type="text" name="laptop_mac_address" id="laptop_mac_address" class="form-control" value="{{ old('laptop_mac_address') }}" placeholder="Generated unique device ID" required>
+                                <small class="text-muted">Generated automatically when no desktop app is detected. You can edit it if you already provisioned an ID.</small>
                             </div>
                             <div class="col-md-6">
                                 <label for="serial_number" class="form-label">Fingerprint Scanner Serial Number</label>
                                 <input type="text" name="serial_number" id="serial_number" class="form-control" value="{{ old('serial_number') }}" placeholder="Serial number on the scanner" required>
+                                <small class="text-muted">Enter the serial printed on the scanner; supported branch and reader IDs are filled automatically.</small>
                             </div>
                             <div class="col-md-6">
                                 <label for="reader_id" class="form-label">Physical Reader ID <span class="text-muted">(if required)</span></label>
@@ -272,6 +282,39 @@ const discoveryStatus = document.querySelector('#device-discovery-status');
 const geolocationStatus = document.querySelector('#device-geolocation-status');
 const latitudeInput = document.querySelector('#latitude');
 const longitudeInput = document.querySelector('#longitude');
+const deviceIdentifierInput = document.querySelector('#laptop_mac_address');
+const scannerSerialInput = document.querySelector('#serial_number');
+const readerIdInput = document.querySelector('#reader_id');
+const scannerProfiles = {
+    J62OE23640: { branch: 'Iriga', readerId: '70315bbe-3635-8b41-b4af-04a0bcd6e941' },
+    J320E01822: { branch: 'Buhi', readerId: '8c540906-f99a-4e4f-baec-99462e3c24bc' },
+};
+
+function ensureDeviceIdentifier() {
+    if (deviceIdentifierInput?.value.trim() || !window.crypto?.randomUUID) return;
+    deviceIdentifierInput.value = `MTCGS-${window.crypto.randomUUID().toUpperCase()}`;
+    deviceIdentifierInput.dataset.browserGenerated = 'true';
+}
+
+function applyScannerProfile() {
+    const serial = (scannerSerialInput?.value || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
+    const profile = scannerProfiles[serial];
+    if (!profile) return;
+
+    if (readerIdInput) readerIdInput.value = profile.readerId;
+    if (branchSelect && !branchSelect.value) {
+        const option = Array.from(branchSelect.options).find((item) =>
+            item.value && item.textContent.trim().toLowerCase().includes(profile.branch.toLowerCase())
+        );
+        if (option) {
+            branchSelect.value = option.value;
+            branchSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
+}
+
+scannerSerialInput?.addEventListener('input', applyScannerProfile);
+applyScannerProfile();
 
 function detectDeviceLocation() {
     if (!navigator.geolocation) {
@@ -329,7 +372,11 @@ if (branchSelect?.value) {
     branchSelect.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-(async () => {
+async function discoverDevice() {
+    const retryButton = document.querySelector('#retry-device-discovery');
+    if (retryButton) retryButton.disabled = true;
+    discoveryStatus.textContent = 'Checking the locally connected scanner and network adapter...';
+
     try {
         const response = await fetch('http://127.0.0.1:18942/device-discovery', {
             headers: { Accept: 'application/json' },
@@ -349,8 +396,15 @@ if (branchSelect?.value) {
         };
         for (const [field, value] of Object.entries(values)) {
             const input = document.querySelector(`[name="${field}"]`);
-            if (input && !input.value.trim() && value) input.value = value;
+            const replaceBrowserGeneratedId = field === 'laptop_mac_address'
+                && input?.dataset.browserGenerated === 'true';
+            if (input && value && (!input.value.trim() || replaceBrowserGeneratedId)) {
+                input.value = value;
+                if (field === 'laptop_mac_address') delete input.dataset.browserGenerated;
+            }
         }
+        ensureDeviceIdentifier();
+        applyScannerProfile();
 
         if (branchSelect && !branchSelect.value && device.branch) {
             const branchName = device.branch.trim().toLowerCase();
@@ -363,12 +417,22 @@ if (branchSelect?.value) {
             }
         }
 
-        discoveryStatus.textContent = `Detected the connected ${device.branch} scanner and active network adapter. Device details were filled automatically.`;
+        discoveryStatus.textContent = device.success
+            ? `Detected the connected ${device.branch} scanner and its reader ID. Device details were filled automatically.`
+            : `${device.message || 'The scanner is not ready.'} Any available device details were filled.`;
     } catch (error) {
-        discoveryStatus.textContent = error.message === 'Failed to fetch'
-            ? 'Open Attendance or Enrollment on this kiosk PC, allow local network access if asked, then refresh this page.'
-            : error.message;
+        ensureDeviceIdentifier();
+        applyScannerProfile();
+        const details = 'Enter the computer MAC address and scanner serial manually, or start the local discovery helper and retry.';
+        discoveryStatus.textContent = error.message === 'Failed to fetch' || error.message === 'The local MTCGS app is not available.'
+            ? `Local discovery helper is not running. ${details}`
+            : `${error.message} ${details}`;
+    } finally {
+        if (retryButton) retryButton.disabled = false;
     }
-})();
+}
+
+document.querySelector('#retry-device-discovery')?.addEventListener('click', discoverDevice);
+discoverDevice();
 </script>
 @endpush

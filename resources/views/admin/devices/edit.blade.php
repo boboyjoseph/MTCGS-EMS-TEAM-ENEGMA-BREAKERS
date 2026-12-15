@@ -120,6 +120,16 @@
                 @csrf
                 @method('PUT')
 
+                <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2" role="status" aria-live="polite">
+                    <span id="device-discovery-status">Checking whether this computer and connected reader match the registered device...</span>
+                    <a href="{{ asset('updates/MTCGS-Device-Discovery-Setup-1.0.0.exe') }}" class="btn btn-outline-primary btn-sm" download>
+                        <i class="fas fa-download me-1" aria-hidden="true"></i>Install discovery helper
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="retry-device-discovery">
+                        <i class="fas fa-rotate-right me-1" aria-hidden="true"></i>Retry reader detection
+                    </button>
+                </div>
+
                 <section class="device-form-section">
                     <div class="device-form-section-header">Device Identity</div>
                     <div class="device-form-section-body">
@@ -266,5 +276,60 @@ document.querySelector('#branch_id')?.addEventListener('change', async (event) =
     const payload = await response.json();
     if (payload.success && payload.branch.address) document.querySelector('#address').value = payload.branch.address;
 });
+
+async function detectAndMatchRegisteredDevice() {
+    const status = document.querySelector('#device-discovery-status');
+    const retry = document.querySelector('#retry-device-discovery');
+    if (retry) retry.disabled = true;
+    status.textContent = 'Checking the locally connected fingerprint reader...';
+
+    try {
+        const discoveryResponse = await fetch('http://127.0.0.1:18942/device-discovery', {
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(2500),
+        });
+        const detected = await discoveryResponse.json();
+        if (!discoveryResponse.ok || !detected.macAddress || !detected.scannerSerialNumber || !detected.readerId) {
+            throw new Error(detected.message || 'Connect one supported fingerprint reader, then retry.');
+        }
+
+        const matchResponse = await fetch('{{ route('admin.devices.discovery-match', $device) }}', {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            },
+            body: JSON.stringify({
+                mac_address: detected.macAddress,
+                serial_number: detected.scannerSerialNumber,
+                reader_id: detected.readerId,
+            }),
+        });
+        const match = await matchResponse.json();
+        if (!matchResponse.ok || !match.success) throw new Error(match.message || 'Detected hardware does not match this device.');
+
+        const registered = match.device;
+        document.querySelector('#device_name').value = registered.deviceName || document.querySelector('#device_name').value;
+        document.querySelector('#mac_address').value = registered.macAddress || document.querySelector('#mac_address').value;
+        document.querySelector('#serial_number').value = registered.serialNumber || document.querySelector('#serial_number').value;
+        document.querySelector('#reader_id').value = registered.readerId || document.querySelector('#reader_id').value;
+        document.querySelector('#laptop_mac_address').value = registered.deviceIdentifier || document.querySelector('#laptop_mac_address').value;
+        status.textContent = `${match.message} Existing Device ID was kept.`;
+        status.classList.remove('alert-warning', 'alert-danger');
+        status.classList.add('alert-success');
+    } catch (error) {
+        status.textContent = error.message === 'Failed to fetch'
+            ? 'Local discovery helper is not running on this PC. Install it here, connect the reader, and retry.'
+            : error.message;
+        status.classList.remove('alert-info', 'alert-success');
+        status.classList.add('alert-warning');
+    } finally {
+        if (retry) retry.disabled = false;
+    }
+}
+
+document.querySelector('#retry-device-discovery')?.addEventListener('click', detectAndMatchRegisteredDevice);
+detectAndMatchRegisteredDevice();
 </script>
 @endpush

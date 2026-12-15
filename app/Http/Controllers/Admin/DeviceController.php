@@ -72,6 +72,46 @@ class DeviceController extends Controller
         ]);
     }
 
+    public function matchDiscovery(Request $request, Device $device)
+    {
+        $this->authorizeDeviceManagement();
+
+        $validated = $request->validate([
+            'mac_address' => ['required', 'string', 'max:20', 'regex:/^(?:[A-Fa-f0-9]{2}[:-]?){5}[A-Fa-f0-9]{2}$/'],
+            'serial_number' => ['required', 'string', 'max:100'],
+            'reader_id' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $detectedMac = Device::normalizeMacAddress($validated['mac_address']);
+        $detectedSerial = Device::normalizeSerialNumber($validated['serial_number']);
+        $detectedReaderId = trim((string) ($validated['reader_id'] ?? ''));
+        $registeredReaderId = trim((string) $device->reader_id);
+
+        $matches = hash_equals(Device::normalizeMacAddress($device->mac_address), $detectedMac)
+            && hash_equals(Device::normalizeSerialNumber($device->serial_number), $detectedSerial)
+            && ($registeredReaderId === '' || strcasecmp($registeredReaderId, $detectedReaderId) === 0);
+
+        if (! $matches) {
+            return response()->json([
+                'success' => false,
+                'message' => 'The detected computer or fingerprint reader does not match this registered device. Existing device details were not changed.',
+            ], 409);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'This computer and fingerprint reader match the registered device.',
+            'device' => [
+                'deviceName' => $device->device_name,
+                'branch' => $device->branch?->branch_name,
+                'macAddress' => $device->formatted_mac_address,
+                'serialNumber' => $device->serial_number,
+                'readerId' => $device->reader_id,
+                'deviceIdentifier' => $device->laptop_mac_address,
+            ],
+        ]);
+    }
+
     public function create()
     {
         $this->authorizeDeviceManagement();

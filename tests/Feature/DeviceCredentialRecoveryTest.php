@@ -38,6 +38,11 @@ class DeviceCredentialRecoveryTest extends TestCase
             ->assertSee('Name of School')
             ->assertSee('id="school_name"', false)
             ->assertSee('name="location" id="location" class="form-control" value="School"', false)
+            ->assertSee('The browser cannot read the computer MAC address or scanner serial')
+            ->assertSee('Generated automatically when no desktop app is detected')
+            ->assertSee('Install discovery helper')
+            ->assertSee('Retry reader detection')
+            ->assertSee('scannerProfiles')
             ->assertSee('coordinates show this kiosk computer', false);
 
         $this->actingAs($admin)
@@ -109,6 +114,65 @@ class DeviceCredentialRecoveryTest extends TestCase
             ->assertDontSee('San Nicolas, Iriga City, Camarines Sur')
             ->assertDontSee('13.433153')
             ->assertDontSee('123.411049');
+    }
+
+    public function test_local_discovery_matches_an_existing_registered_device_without_changing_its_id(): void
+    {
+        $branch = Branch::create([
+            'branch_code' => 'BR-DISCOVERY-MATCH',
+            'branch_name' => 'Discovery Match Branch',
+            'address' => 'Discovery Match Address',
+        ]);
+        $admin = User::create([
+            'name' => 'Discovery Match Admin',
+            'email' => 'discovery.match.admin@example.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'admin_type' => 'super_admin',
+            'branch_id' => $branch->id,
+            'is_active' => true,
+            'is_verified' => true,
+            'id_verification_status' => 'approved',
+        ]);
+        $device = Device::create([
+            'mac_address' => 'AA-BB-CC-DD-EE-91',
+            'serial_number' => 'J62OE23640',
+            'reader_id' => '70315bbe-3635-8b41-b4af-04a0bcd6e941',
+            'laptop_mac_address' => 'REGISTERED-IRIGA-KIOSK',
+            'api_secret' => str_repeat('discovery-match-', 4),
+            'device_name' => 'Registered Iriga Kiosk',
+            'device_type' => 'biometric_scanner',
+            'branch_id' => $branch->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.devices.edit', $device))
+            ->assertOk()
+            ->assertSee('Retry reader detection')
+            ->assertSee(route('admin.devices.discovery-match', $device), false);
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.devices.discovery-match', $device), [
+                'mac_address' => 'AA:BB:CC:DD:EE:91',
+                'serial_number' => 'J62OE23640',
+                'reader_id' => '70315BBE-3635-8B41-B4AF-04A0BCD6E941',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('device.deviceIdentifier', 'REGISTERED-IRIGA-KIOSK')
+            ->assertJsonMissingPath('device.api_secret');
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.devices.discovery-match', $device), [
+                'mac_address' => 'AA:BB:CC:DD:EE:92',
+                'serial_number' => 'J62OE23640',
+                'reader_id' => '70315bbe-3635-8b41-b4af-04a0bcd6e941',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('success', false);
+
+        $this->assertSame('REGISTERED-IRIGA-KIOSK', $device->fresh()->laptop_mac_address);
     }
 
     public function test_device_registration_rejects_a_disabled_or_unconfigured_geofence(): void
