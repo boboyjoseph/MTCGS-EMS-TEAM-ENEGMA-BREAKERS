@@ -784,6 +784,8 @@ class EmployeeApprovalFlowTest extends TestCase
             'date_hired' => now()->toDateString(),
             'profile_photo' => 'profile-photos/archived-test.jpg',
             'signature_path' => 'signatures/archived-test.png',
+            'fingerprint_template' => 'archived-fingerprint-template',
+            'is_fingerprint_registered' => true,
         ]);
         $employeeUser->update([
             'profile_id' => $employee->id,
@@ -819,6 +821,12 @@ class EmployeeApprovalFlowTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseMissing('employee_profiles', ['id' => $employee->id]);
+        $this->assertDatabaseHas('fingerprint_backups', [
+            'profile_id' => $employee->id,
+            'employee_number' => 'EMP-ARCHIVE-DELETE',
+            'fingerprint_template' => 'archived-fingerprint-template',
+            'action' => 'permanently_deleted',
+        ]);
         $this->assertDatabaseMissing('users', ['id' => $employeeUser->id]);
         $this->assertDatabaseMissing('employee_documents', ['employee_profile_id' => $employee->id]);
         foreach (['employee-ids/archived-test.jpg', 'profile-photos/archived-test.jpg', 'signatures/archived-test.png', 'employee-documents/contract.pdf'] as $path) {

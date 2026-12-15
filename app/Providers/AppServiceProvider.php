@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\AdminProfile;
 use App\Models\AttendanceLog;
 use App\Models\Branch;
+use App\Models\BranchHeadProfile;
 use App\Models\CalendarEvent;
 use App\Models\DTR;
 use App\Models\EmployeeAdditionalDeduction;
@@ -16,6 +17,7 @@ use App\Models\PayrollEntry;
 use App\Models\PayrollPeriod;
 use App\Models\User;
 use App\Observers\AuditObserver;
+use App\Observers\FingerprintBackupObserver;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Pagination\Paginator;
@@ -69,6 +71,7 @@ class AppServiceProvider extends ServiceProvider
             AdminProfile::class,
             AttendanceLog::class,
             Branch::class,
+            BranchHeadProfile::class,
             CalendarEvent::class,
             DTR::class,
             EmployeeAdditionalDeduction::class,
@@ -81,6 +84,15 @@ class AppServiceProvider extends ServiceProvider
             User::class,
         ] as $model) {
             $model::observe(AuditObserver::class);
+        }
+
+        foreach ([
+            AdminProfile::class,
+            BranchHeadProfile::class,
+            EmployeeProfile::class,
+            FinanceProfile::class,
+        ] as $profileModel) {
+            $profileModel::observe(FingerprintBackupObserver::class);
         }
     }
 }
