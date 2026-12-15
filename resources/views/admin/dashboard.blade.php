@@ -240,6 +240,11 @@
                                     <i class="fas fa-location-dot" aria-hidden="true"></i>
                                     GPS verified{{ $att['gps_accuracy'] !== null ? ' (±' . round((float) $att['gps_accuracy']) . ' m)' : '' }}
                                 </small>
+                            @elseif(($att['verification_method'] ?? '') === 'fingerprint')
+                                <small class="d-block text-warning mt-1" title="Fingerprint attendance recorded without a GPS fix">
+                                    <i class="fas fa-location-crosshairs" aria-hidden="true"></i>
+                                    GPS unavailable / offline
+                                </small>
                             @endif
                         </td>
                         <td class="text-center">
